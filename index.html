@@ -33,7 +33,7 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
 </style>
 <script>
 (function () {
-  const IDS = ['dolar_hoy', 'dolar_hist', 'riesgo_pais', 'caucion', 'acciones', 'bonos', 'bonos_pesos', 'wall_street', 'cedears_etf', 'cripto'];
+  const IDS = ['dolar_hoy', 'dolar_hist', 'riesgo_pais', 'caucion', 'acciones', 'bonos', 'bonos_corp', 'bonos_pesos', 'wall_street', 'cedears_etf', 'cripto'];
   const DATA = {}, STATUS = {}, CALCS = {}, DRAWS = [];
   IDS.forEach((id) => (STATUS[id] = 'loading'));
   window.dash = {
@@ -49,6 +49,7 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
     },
     calc(id, def) { CALCS[id] = def; },
     draw(name, fn) { DRAWS.push([name, fn]); },
+    render() { render(); },
   };
   function render() {
     DRAWS.forEach(([name, fn]) => document.querySelectorAll(`[data-draw="${name}"]`).forEach((el) => {
@@ -102,6 +103,13 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
 .mk .err { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
 .mk section > .sub { margin-bottom: var(--cds-gap-sm); }
 .mk details { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.mk .seg { display: inline-flex; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); overflow: hidden; margin-bottom: var(--cds-gap-md); }
+.mk .seg button { font: inherit; font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); background: transparent; color: var(--color-fg-muted); border: 0; padding: 6px 14px; cursor: pointer; }
+.mk #pan-corp .grid2 { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
+@media (max-width: 900px) { .mk #pan-corp .grid2 { grid-template-columns: 1fr; } }
+.mk .seg button + button { border-left: 1px solid var(--color-border-line); }
+.mk .seg button[aria-pressed="true"] { background: var(--color-fg); color: var(--color-panel); }
+.mk .seg button:focus-visible { outline: 2px solid var(--c0); outline-offset: -2px; }
 .mk details p { margin: var(--cds-gap-xs) 0; max-width: 80ch; }
 </style>
 
@@ -152,6 +160,11 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
   </section>
 
   <section class="card" id="bonos" data-embeddable>
+    <div class="seg" role="group" aria-label="Qué bonos mostrar">
+      <button type="button" data-panel="pan-sob" aria-pressed="true">Soberanos</button>
+      <button type="button" data-panel="pan-corp" aria-pressed="false">Corpo ARG</button>
+    </div>
+    <div id="pan-sob">
     <h2>Bonos soberanos en dólares</h2>
     <p class="sub">Bonares (ley local) y Globales (ley Nueva York), especie C (dólar cable, la cotización que se usa en el exterior): precio limpio cada 100 nominales originales, TIR, duration y paridad.</p>
     <div class="grid2">
@@ -166,6 +179,25 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
           <tbody data-draw="bonosTable"></tbody>
         </table>
       </div>
+    </div>
+    </div>
+    <div id="pan-corp" hidden>
+    <h2>Obligaciones negociables y provincias en dólares</h2>
+    <p class="sub">Los mismos bonos que lista bondterminal.com en ARG CORPS: empresas y provincias, especie C (dólar cable). Precio limpio cada 100 nominales originales y TIR semestral a la peor fecha (YTW: vencimiento o rescate anticipado).</p>
+    <div class="grid2">
+      <div>
+        <div class="legend"><span><i data-swatch="0"></i>Empresas</span><span><i data-swatch="2"></i>Provincias</span></div>
+        <div class="chart" data-draw="corpChart" data-source="bonos_corp"></div>
+        <p class="sub">Curva de rendimientos: TIR según duration (años).</p>
+      </div>
+      <div class="tw">
+        <table data-source="bonos_corp" data-row-key="ticker">
+          <thead><tr><th data-field="ticker">Ticker</th><th data-field="bono">Bono</th><th data-field="calif">Calif.</th><th class="n" data-field="precio_limpio">Precio limpio (USD)</th><th class="n" data-field="var_pct">Var. día</th><th class="n" data-field="ytw_pct">TIR</th><th class="n" data-field="duration">Duration</th></tr></thead>
+          <tbody data-draw="corpEmpTable"></tbody>
+          <tbody data-draw="corpProvTable"></tbody>
+        </table>
+      </div>
+    </div>
     </div>
   </section>
 
@@ -219,6 +251,7 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
     <p>MEP y CCL son dólares que se obtienen comprando un bono o acción en pesos y vendiéndolo en dólares: el MEP los deja en una cuenta local y el CCL en el exterior. La brecha compara el CCL con el oficial.</p>
     <p>El riesgo país es la diferencia, en puntos básicos, entre lo que rinden los bonos argentinos en dólares y los del Tesoro de EE.UU.</p>
     <p>La TIR de cada bono se calcula con su precio y los pagos de cupón y amortización que le quedan según las condiciones de emisión del canje 2020, con liquidación al día hábil siguiente. Se expresa como tasa anual con capitalización semestral, la convención del mercado internacional. El precio limpio es el de BYMA en dólares cable menos el interés corrido. La duration es el plazo promedio de esos pagos en años, y la paridad compara el precio con el valor técnico (capital que queda más interés corrido).</p>
+    <p>Corpo ARG: obligaciones negociables y bonos provinciales en dólares, los mismos que lista bondterminal.com en ARG CORPS. Las condiciones de cada bono (cupón, fechas de pago, amortizaciones) salen de las fichas técnicas de BYMA, y los precios de rescate anticipado de los prospectos. La TIR es a la peor fecha (YTW): si al emisor le conviene rescatar el bono antes, se toma esa fecha. La calificación es la de bondterminal.com al 17 de diciembre de 2026. YPF Luz 2032 y Ciudad de Buenos Aires 2033 no tienen cotización en dólar cable en nuestra fuente y por eso no aparecen.</p>
     <p>En Lecaps y Boncaps, la tasa sale de comparar el precio con el pago al vencimiento cada 100 nominales, con liquidación al día hábil siguiente: TNA = ganancia × 365 / días, TEA = tasa efectiva anual, y TEM = su equivalente mensual. Los Boncer todavía no tienen tasa calculada.</p>
     <p>Los datos se actualizan solos cada 15 minutos en días hábiles, de 9 a 18 h. Los precios de mercado pueden tener demora y el blue es una referencia informal. Fuentes: DolarApi, ArgentinaDatos, Data912, CoinGecko y BYMA. Nada de esto es una recomendación de inversión.</p>
   </details>
@@ -280,6 +313,22 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
 
 <script>
 document.querySelectorAll('.mk [data-swatch]').forEach((i) => { i.style.background = dash.colors[+i.dataset.swatch]; });
+(function () {
+  const btns = document.querySelectorAll('#bonos .seg button');
+  function ver(id) {
+    btns.forEach((b) => {
+      const on = b.dataset.panel === id;
+      b.setAttribute('aria-pressed', String(on));
+      document.getElementById(b.dataset.panel).hidden = !on;
+    });
+    dash.render();
+  }
+  btns.forEach((b) => b.addEventListener('click', () => {
+    ver(b.dataset.panel);
+    history.replaceState(null, '', b.dataset.panel === 'pan-corp' ? '#corpo' : location.pathname);
+  }));
+  if (location.hash === '#corpo') ver('pan-corp');
+})();
 dash.calc('brecha', {
   title: 'Brecha CCL contra oficial',
   description: 'Cuánto más caro está el dólar CCL que el oficial, en porcentaje, usando el precio de venta.',
@@ -421,13 +470,14 @@ dash.calc('acc_resumen', {
       .on('pointerleave', () => tip.style('display', 'none'));
   });
 
-  dash.draw('tirChart', (el) => {
-    const d = dash.data('bonos');
+  function curva(name, id, campo, grupo, colores, etiqueta, lineas = true) {
+  dash.draw(name, (el) => {
+    const d = dash.data(id);
     if (d.status !== 'ok') return failMsg(el, d);
-    const rows = d.data.filter((r) => r.tir_sa_pct != null && r.duration != null).map((r) => ({ ...r, tir: +r.tir_sa_pct, dur: +r.duration, ley: r.legislacion === 'Ley NY' ? 1 : 0 }));
+    const rows = d.data.filter((r) => r[campo] != null && r.duration != null).map((r) => ({ ...r, tir: +r[campo], dur: +r.duration, ley: grupo(r) }));
     const W = el.clientWidth || 400, H = 260;
     el.replaceChildren();
-    const svg = d3.select(el).append('svg').attr('height', H).attr('role', 'img').attr('aria-label', 'TIR de cada bono según su duration, Bonares y Globales');
+    const svg = d3.select(el).append('svg').attr('height', H).attr('role', 'img').attr('aria-label', etiqueta);
     const pf = (v) => window.mkLoc.format(',.0f')(v) + '%';
     const y = d3.scaleLinear().domain(d3.extent(rows, (r) => r.tir)).nice();
     const probe = svg.append('g').attr('class', 'axis').call(d3.axisLeft(y).ticks(5).tickFormat(pf));
@@ -439,14 +489,14 @@ dash.calc('acc_resumen', {
     svg.append('g').attr('class', 'grid').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat(''));
     svg.append('g').attr('class', 'axis').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(pf));
     svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - m.l) / 70))).tickFormat((v) => v + ' a'));
-    [0, 1].forEach((ley) => {
+    if (lineas) [0, 1].forEach((ley) => {
       const pts = rows.filter((r) => r.ley === ley).sort((a, b) => a.dur - b.dur);
-      svg.append('path').datum(pts).attr('fill', 'none').attr('stroke-width', 1.25).style('stroke', dash.colors[ley]).style('opacity', 0.6)
+      svg.append('path').datum(pts).attr('fill', 'none').attr('stroke-width', 1.25).style('stroke', dash.colors[colores[ley]]).style('opacity', 0.6)
         .attr('d', d3.line().x((r) => x(r.dur)).y((r) => y(r.tir)));
     });
     const tip = d3.select(el).append('div').attr('class', 'tip').style('display', 'none');
     const g = svg.selectAll('g.p').data(rows).join('g').attr('class', 'p');
-    g.append('circle').attr('cx', (r) => x(r.dur)).attr('cy', (r) => y(r.tir)).attr('r', 4.5).style('fill', (r) => dash.colors[r.ley]);
+    g.append('circle').attr('cx', (r) => x(r.dur)).attr('cy', (r) => y(r.tir)).attr('r', 4.5).style('fill', (r) => dash.colors[colores[r.ley]]);
     g.append('text').attr('x', (r) => x(r.dur) + 7).attr('y', (r) => y(r.tir)).attr('dy', '0.35em')
       .style('fill', 'var(--cds-text-secondary)').style('font-size', 'var(--cds-font-size-caption)').text((r) => r.ticker.slice(0, 4));
     g.append('circle').attr('cx', (r) => x(r.dur)).attr('cy', (r) => y(r.tir)).attr('r', 12).attr('fill', 'transparent')
@@ -462,8 +512,11 @@ dash.calc('acc_resumen', {
       })
       .on('pointerleave', () => tip.style('display', 'none'));
   });
+  }
+  curva('tirChart', 'bonos', 'tir_sa_pct', (r) => (r.legislacion === 'Ley NY' ? 1 : 0), [0, 1], 'TIR de cada bono según su duration, Bonares y Globales');
+  curva('corpChart', 'bonos_corp', 'ytw_pct', (r) => (r.tipo === 'prov' ? 1 : 0), [0, 2], 'TIR de cada obligación negociable y bono provincial según su duration', false);
 
-  function table(name, id, cols) {
+  function table(name, id, cols, opts = {}) {
     dash.draw(name, (tb) => {
       const d = dash.data(id);
       tb.replaceChildren();
@@ -473,7 +526,11 @@ dash.calc('acc_resumen', {
         }
         return;
       }
-      const rows = d.data.slice();
+      const rows = opts.filter ? d.data.filter(opts.filter) : d.data.slice();
+      if (opts.titulo && rows.length) {
+        const tr = tb.insertRow(), td = tr.insertCell(); td.colSpan = cols.length; td.className = 'm'; td.textContent = opts.titulo;
+        td.style.fontSize = 'var(--cds-font-size-caption)'; td.style.paddingTop = '12px';
+      }
       for (const r of rows) {
         const tr = tb.insertRow();
         for (const c of cols) {
@@ -499,6 +556,9 @@ dash.calc('acc_resumen', {
   }
   table('accTable', 'acciones', [{ f: 'ticker' }, { f: 'empresa' }, { f: 'precio', fmt: 'ars' }, { f: 'var_pct', fmt: 'chg' }]);
   table('bonosTable', 'bonos', [{ f: 'ticker' }, { f: 'bono' }, { f: 'precio_limpio', fmt: 'n' }, { f: 'var_pct', fmt: 'chg' }, { f: 'tir_sa_pct', fmt: 'pct' }, { f: 'duration', fmt: 'n' }, { f: 'paridad_pct', fmt: 'pct1' }]);
+  const corpCols = [{ f: 'ticker' }, { f: 'bono' }, { f: 'calif' }, { f: 'precio_limpio', fmt: 'n' }, { f: 'var_pct', fmt: 'chg' }, { f: 'ytw_pct', fmt: 'pct' }, { f: 'duration', fmt: 'n' }];
+  table('corpEmpTable', 'bonos_corp', corpCols, { filter: (r) => r.tipo !== 'prov', titulo: 'Empresas' });
+  table('corpProvTable', 'bonos_corp', corpCols, { filter: (r) => r.tipo === 'prov', titulo: 'Provincias' });
   table('pesosTable', 'bonos_pesos', [{ f: 'ticker' }, { f: 'tipo' }, { f: 'vence', date: true }, { f: 'precio', fmt: 'n' }, { f: 'var_pct', fmt: 'chg' }, { f: 'pago_final', fmt: 'n' }, { f: 'tem_pct', fmt: 'pct' }, { f: 'tna_pct', fmt: 'pct' }, { f: 'tea_pct', fmt: 'pct' }]);
   table('wallTable', 'wall_street', [{ f: 'ticker' }, { f: 'grupo' }, { f: 'precio', fmt: 'n' }, { f: 'var_pct', fmt: 'chg' }]);
   table('etfTable', 'cedears_etf', [{ f: 'ticker' }, { f: 'descripcion' }, { f: 'precio', fmt: 'ars' }, { f: 'var_pct', fmt: 'chg' }]);

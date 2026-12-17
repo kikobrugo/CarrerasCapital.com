@@ -162,6 +162,22 @@ for b in bonos:
     b["liquidacion"] = liq.isoformat()
 save("bonos", bonos, "https://data912.com/live/arg_bonds + condiciones de emisión (Ley 27.556 y Decreto 676/2020)")
 
+# --- Obligaciones negociables y provincias en dólares (especie C, como ARG CORPS de bondterminal) ---
+sys.path.insert(0, __import__("os").path.dirname(__file__))
+import obligaciones  # noqa: E402
+
+cotiz = {x["symbol"]: x for x in get("https://data912.com/live/arg_corp") + get("https://data912.com/live/arg_bonds")}
+corp = []
+for o in obligaciones.CORP:
+    x = cotiz.get(o["t"] + "C")
+    if not x or not x.get("c"):
+        continue
+    fila = {"ticker": o["t"] + "C", "bono": o["nombre"], "tipo": o["tipo"], "calif": o["calif"],
+            "precio": x["c"], "var_pct": x["pct_change"], "liquidacion": liq.isoformat()}
+    fila.update(obligaciones.analizar(o, liq, dirty=x["c"]))
+    corp.append(fila)
+save("bonos_corp", corp, "https://data912.com/live/arg_corp + condiciones de emisión (fichas técnicas de BYMA)")
+
 # --- Bonos en pesos: tasa fija (Lecaps y Boncaps) y CER (Boncer) ---
 MESES = dict(zip("EFMAYJLGSOND", range(1, 13)))
 
