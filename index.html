@@ -153,7 +153,7 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
 
   <section class="card" id="bonos" data-embeddable>
     <h2>Bonos soberanos en dólares</h2>
-    <p class="sub">Bonares (ley local) y Globales (ley Nueva York), especie D: precio en dólares MEP cada 100 nominales originales, con su TIR (efectiva anual), duration y paridad.</p>
+    <p class="sub">Bonares (ley local) y Globales (ley Nueva York), especie C (dólar cable, la cotización que se usa en el exterior): precio limpio cada 100 nominales originales, TIR, duration y paridad.</p>
     <div class="grid2">
       <div id="curva-tir">
         <div class="legend"><span><i data-swatch="0"></i>Bonares (ley local)</span><span><i data-swatch="1"></i>Globales (ley NY)</span></div>
@@ -162,7 +162,7 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
       </div>
       <div class="tw">
         <table data-source="bonos" data-row-key="ticker">
-          <thead><tr><th data-field="ticker">Ticker</th><th data-field="bono">Bono</th><th class="n" data-field="precio">Precio (USD)</th><th class="n" data-field="var_pct">Var. día</th><th class="n" data-field="tir_pct">TIR</th><th class="n" data-field="duration">Duration</th><th class="n" data-field="paridad_pct">Paridad</th></tr></thead>
+          <thead><tr><th data-field="ticker">Ticker</th><th data-field="bono">Bono</th><th class="n" data-field="precio_limpio">Precio limpio (USD)</th><th class="n" data-field="var_pct">Var. día</th><th class="n" data-field="tir_sa_pct">TIR</th><th class="n" data-field="duration">Duration</th><th class="n" data-field="paridad_pct">Paridad</th></tr></thead>
           <tbody data-draw="bonosTable"></tbody>
         </table>
       </div>
@@ -218,7 +218,7 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
     <summary>Qué significa cada dato</summary>
     <p>MEP y CCL son dólares que se obtienen comprando un bono o acción en pesos y vendiéndolo en dólares: el MEP los deja en una cuenta local y el CCL en el exterior. La brecha compara el CCL con el oficial.</p>
     <p>El riesgo país es la diferencia, en puntos básicos, entre lo que rinden los bonos argentinos en dólares y los del Tesoro de EE.UU.</p>
-    <p>La TIR de cada bono se calcula con su precio y los pagos de cupón y amortización que le quedan según las condiciones de emisión del canje 2020, con liquidación al día hábil siguiente, y se expresa como tasa efectiva anual. Supone que el precio incluye el interés corrido. La duration es el plazo promedio de esos pagos en años, y la paridad compara el precio con el valor técnico (capital que queda más interés corrido).</p>
+    <p>La TIR de cada bono se calcula con su precio y los pagos de cupón y amortización que le quedan según las condiciones de emisión del canje 2020, con liquidación al día hábil siguiente. Se expresa como tasa anual con capitalización semestral, la convención del mercado internacional. El precio limpio es el de BYMA en dólares cable menos el interés corrido. La duration es el plazo promedio de esos pagos en años, y la paridad compara el precio con el valor técnico (capital que queda más interés corrido).</p>
     <p>En Lecaps y Boncaps, la tasa sale de comparar el precio con el pago al vencimiento cada 100 nominales, con liquidación al día hábil siguiente: TNA = ganancia × 365 / días, TEA = tasa efectiva anual, y TEM = su equivalente mensual. Los Boncer todavía no tienen tasa calculada.</p>
     <p>Los datos se actualizan solos cada 15 minutos en días hábiles, de 9 a 18 h. Los precios de mercado pueden tener demora y el blue es una referencia informal. Fuentes: DolarApi, ArgentinaDatos, Data912, CoinGecko y BYMA. Nada de esto es una recomendación de inversión.</p>
   </details>
@@ -424,7 +424,7 @@ dash.calc('acc_resumen', {
   dash.draw('tirChart', (el) => {
     const d = dash.data('bonos');
     if (d.status !== 'ok') return failMsg(el, d);
-    const rows = d.data.filter((r) => r.tir_pct != null && r.duration != null).map((r) => ({ ...r, tir: +r.tir_pct, dur: +r.duration, ley: r.legislacion === 'Ley NY' ? 1 : 0 }));
+    const rows = d.data.filter((r) => r.tir_sa_pct != null && r.duration != null).map((r) => ({ ...r, tir: +r.tir_sa_pct, dur: +r.duration, ley: r.legislacion === 'Ley NY' ? 1 : 0 }));
     const W = el.clientWidth || 400, H = 260;
     el.replaceChildren();
     const svg = d3.select(el).append('svg').attr('height', H).attr('role', 'img').attr('aria-label', 'TIR de cada bono según su duration, Bonares y Globales');
@@ -455,7 +455,7 @@ dash.calc('acc_resumen', {
         tip.append('div').attr('class', 'd').text(`${r.ticker} · ${r.bono}`);
         tip.append('div').text(`TIR: ${window.mkFmt.pct(r.tir)}`);
         tip.append('div').text(`Duration: ${window.mkFmt.n(r.dur)} años`);
-        tip.append('div').text(`Precio: US$${window.mkFmt.n(+r.precio)}`);
+        tip.append('div').text(`Precio limpio: US$${window.mkFmt.n(+r.precio_limpio)}`);
         const [px, py] = d3.pointer(ev, el);
         const tw = tip.node().offsetWidth;
         tip.style('left', Math.min(Math.max(0, px + 12), W - tw) + 'px').style('top', py + 12 + 'px');
@@ -498,7 +498,7 @@ dash.calc('acc_resumen', {
     });
   }
   table('accTable', 'acciones', [{ f: 'ticker' }, { f: 'empresa' }, { f: 'precio', fmt: 'ars' }, { f: 'var_pct', fmt: 'chg' }]);
-  table('bonosTable', 'bonos', [{ f: 'ticker' }, { f: 'bono' }, { f: 'precio', fmt: 'n' }, { f: 'var_pct', fmt: 'chg' }, { f: 'tir_pct', fmt: 'pct' }, { f: 'duration', fmt: 'n' }, { f: 'paridad_pct', fmt: 'pct1' }]);
+  table('bonosTable', 'bonos', [{ f: 'ticker' }, { f: 'bono' }, { f: 'precio_limpio', fmt: 'n' }, { f: 'var_pct', fmt: 'chg' }, { f: 'tir_sa_pct', fmt: 'pct' }, { f: 'duration', fmt: 'n' }, { f: 'paridad_pct', fmt: 'pct1' }]);
   table('pesosTable', 'bonos_pesos', [{ f: 'ticker' }, { f: 'tipo' }, { f: 'vence', date: true }, { f: 'precio', fmt: 'n' }, { f: 'var_pct', fmt: 'chg' }, { f: 'pago_final', fmt: 'n' }, { f: 'tem_pct', fmt: 'pct' }, { f: 'tna_pct', fmt: 'pct' }, { f: 'tea_pct', fmt: 'pct' }]);
   table('wallTable', 'wall_street', [{ f: 'ticker' }, { f: 'grupo' }, { f: 'precio', fmt: 'n' }, { f: 'var_pct', fmt: 'chg' }]);
   table('etfTable', 'cedears_etf', [{ f: 'ticker' }, { f: 'descripcion' }, { f: 'precio', fmt: 'ars' }, { f: 'var_pct', fmt: 'chg' }]);

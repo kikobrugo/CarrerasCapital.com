@@ -77,14 +77,14 @@ save("acciones", panel("https://data912.com/live/arg_stocks", list(LIDER),
                        {k: {"empresa": v} for k, v in LIDER.items()}),
      "https://data912.com/live/arg_stocks")
 
-# --- Bonos soberanos en dólares (especie D, USD MEP) ---
+# --- Bonos soberanos en dólares (especie C, dólar cable: la misma cotización que se usa afuera) ---
 BONOS = {
-    "AL29D": ("Bonar 2029", "Ley local"), "AL30D": ("Bonar 2030", "Ley local"),
-    "AL35D": ("Bonar 2035", "Ley local"), "AE38D": ("Bonar 2038", "Ley local"),
-    "AL41D": ("Bonar 2041", "Ley local"), "GD29D": ("Global 2029", "Ley NY"),
-    "GD30D": ("Global 2030", "Ley NY"), "GD35D": ("Global 2035", "Ley NY"),
-    "GD38D": ("Global 2038", "Ley NY"), "GD41D": ("Global 2041", "Ley NY"),
-    "GD46D": ("Global 2046", "Ley NY"),
+    "AL29C": ("Bonar 2029", "Ley local"), "AL30C": ("Bonar 2030", "Ley local"),
+    "AL35C": ("Bonar 2035", "Ley local"), "AE38C": ("Bonar 2038", "Ley local"),
+    "AL41C": ("Bonar 2041", "Ley local"), "GD29C": ("Global 2029", "Ley NY"),
+    "GD30C": ("Global 2030", "Ley NY"), "GD35C": ("Global 2035", "Ley NY"),
+    "GD38C": ("Global 2038", "Ley NY"), "GD41C": ("Global 2041", "Ley NY"),
+    "GD46C": ("Global 2046", "Ley NY"),
 }
 # Condiciones de emisión del canje 2020 (Bonares = Globales): pagos 9/1 y 9/7, base 30/360.
 # Cupón: lista de (fecha de pago hasta la que rige, tasa anual %). Amortización: (primera, cuotas, % de cada una).
@@ -145,7 +145,8 @@ def analizar(serie, precio, liq):
         lo, hi = (mid, hi) if pv(mid) > precio else (lo, mid)
     y = (lo + hi) / 2
     dur = sum(tt * f / (1 + y) ** tt for tt, f in flujos) / pv(y)
-    return {"tir_pct": round(y * 100, 2), "duration": round(dur, 2),
+    return {"tir_pct": round(y * 100, 2), "tir_sa_pct": round(2 * ((1 + y) ** 0.5 - 1) * 100, 2),
+            "precio_limpio": round(precio - corrido, 2), "duration": round(dur, 2),
             "paridad_pct": round(precio / (residual_hoy + corrido) * 100, 1),
             "residual": round(residual_hoy, 2), "vencimiento": t["amort"][-1].isoformat()}
 
