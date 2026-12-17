@@ -9,23 +9,19 @@
 <script src="vendor/d3.min.js"></script>
 <style>
 :root {
-  --color-fg: #1d1d1b; --color-fg-muted: #6b6a66; --color-bg: #f7f6f2; --color-panel: #ffffff; --color-border-line: #e4e2dc;
-  --color-ok: #1f8a4c; --color-warn: #b7791f; --color-bad: #c43c3c;
-  --font-anthropic-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --font-anthropic-serif: Georgia, "Times New Roman", serif;
-  --cds-font-size-caption: 12.5px; --cds-font-size-body: 14px; --cds-font-size-heading: 17px; --cds-font-size-title: 30px; --cds-font-weight-medium: 600;
-  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 12px; --cds-gap-lg: 16px; --cds-gap-xl: 24px;
-  --cds-pad-xs: 5px; --cds-pad-sm: 8px; --cds-pad-lg: 16px; --cds-radius: 10px;
-  --cds-chart-grid: #ecebe6; --cds-chart-axis: #c9c7c0; --cds-chart-reference: #9a988f; --cds-text-secondary: #6b6a66;
-  --cds-surface-popover: #ffffff; --cds-border: #dcdad3; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.12);
-  --c0: #2f6fde; --c1: #e07b39; --c2: #2a9d8f; --c3: #b5408a;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-fg: #eceae4; --color-fg-muted: #a3a19a; --color-bg: #191918; --color-panel: #232322; --color-border-line: #363532;
-    --color-ok: #4cc47f; --color-bad: #ef6b6b; --cds-chart-grid: #2e2d2b; --cds-chart-axis: #4a4945; --cds-chart-reference: #77756e;
-    --cds-text-secondary: #a3a19a; --cds-surface-popover: #2b2b29; --cds-border: #3e3d3a; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.5);
-    --c0: #6c9cf0; --c1: #f0a06a; --c2: #4fc2b3; --c3: #dd72b4;
-  }
+  /* Tema terminal financiera: fondo negro, ámbar para títulos, verde y rojo para subas y bajas. */
+  color-scheme: dark;
+  --amber: #ffb000; --amber-dim: #ffb00055;
+  --color-fg: #e6edf3; --color-fg-muted: #8b949e; --color-bg: #000000; --color-panel: #0a0e13; --color-border-line: #1f2630;
+  --color-ok: #3ddc84; --color-warn: #ffb000; --color-bad: #ff5f56;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-anthropic-sans: var(--font-mono); --font-anthropic-serif: var(--font-mono);
+  --cds-font-size-caption: 12px; --cds-font-size-body: 13px; --cds-font-size-heading: 13px; --cds-font-size-title: 26px; --cds-font-weight-medium: 700;
+  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 10px; --cds-gap-lg: 12px; --cds-gap-xl: 16px;
+  --cds-pad-xs: 4px; --cds-pad-sm: 8px; --cds-pad-lg: 14px; --cds-radius: 2px;
+  --cds-chart-grid: #161c24; --cds-chart-axis: #2d3642; --cds-chart-reference: #4a5563; --cds-text-secondary: #8b949e;
+  --cds-surface-popover: #0f141a; --cds-border: #ffb00088; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.6);
+  --c0: #4ea1ff; --c1: #ffb000; --c2: #3ddc84; --c3: #ff6ad5;
 }
 html, body { margin: 0; background: var(--color-bg); }
 body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 auto; }
@@ -80,7 +76,7 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
 .mk .sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0; }
 .mk .lead { font-size: var(--cds-font-size-body); margin: var(--cds-gap-sm) 0 0; max-width: 70ch; line-height: 1.5; }
 .mk .lead b { font-variant-numeric: tabular-nums; }
-.mk .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: var(--cds-gap-md); }
+.mk .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-md); }
 .mk .card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
 .mk .tile .lbl { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
 .mk .tile .big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin-top: var(--cds-gap-xs); white-space: nowrap; }
@@ -127,6 +123,28 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
 .mk .seg button + button { border-left: 1px solid var(--color-border-line); }
 .mk .seg button[aria-pressed="true"] { background: var(--color-fg); color: var(--color-panel); }
 .mk .seg button:focus-visible { outline: 2px solid var(--c0); outline-offset: -2px; }
+.mk h1 { font-family: var(--font-mono); font-weight: 700; font-size: 22px; letter-spacing: .06em; text-transform: uppercase; color: var(--amber); }
+.mk h2 { color: var(--amber); text-transform: uppercase; letter-spacing: .08em; border-bottom: 1px solid var(--amber-dim); padding-bottom: 6px; margin-bottom: 8px; }
+.mk h2::before { content: "▌"; color: var(--amber); margin-right: 6px; }
+.mk .card { box-shadow: inset 0 1px 0 #ffffff08; }
+.mk .card:hover { border-color: #2d3642; }
+.mk .tile .lbl { color: var(--amber); text-transform: uppercase; letter-spacing: .05em; font-size: 11px; }
+.mk .tile .big { font-weight: 700; color: #ffffff; font-size: 24px; }
+.mk .lead { color: var(--color-fg-muted); }
+.mk .lead b { color: var(--color-fg); }
+.mk th { color: var(--amber); text-transform: uppercase; font-size: 11px; letter-spacing: .05em; background: #0f141a; border-bottom-color: var(--amber-dim); }
+.mk tbody tr:hover td { background: #121922; }
+.mk td.t { color: #ffffff; }
+.mk .legend { text-transform: uppercase; font-size: 11px; }
+.mk .seg { border-color: var(--amber-dim); }
+.mk .seg button { text-transform: uppercase; letter-spacing: .05em; font-family: var(--font-mono); }
+.mk .seg button[aria-pressed="true"] { background: var(--amber); color: #000; }
+.mk details summary { color: var(--amber); cursor: pointer; text-transform: uppercase; letter-spacing: .05em; }
+.mk ::selection { background: var(--amber); color: #000; }
+.barra { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 11px; color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid var(--color-border-line); padding-bottom: 8px; }
+.barra .marca { color: #000; background: var(--amber); font-weight: 700; padding: 1px 8px; }
+.barra .vivo::before { content: "●"; color: var(--color-ok); margin-right: 5px; animation: titilar 2s steps(2) infinite; }
+@keyframes titilar { 50% { opacity: .25; } }
 .mk details p { margin: var(--cds-gap-xs) 0; max-width: 80ch; }
 </style>
 
@@ -134,6 +152,7 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
   <div class="cinta-pista" data-draw="cinta"></div>
 </div>
 <div class="mk">
+  <div class="barra"><span><span class="marca">CARRERAS CAPITAL</span>&nbsp; MERCADO ARGENTINO · USD · BONOS · ACCIONES</span><span class="vivo">EN VIVO · BUENOS AIRES <span id="reloj">--:--:--</span></span></div>
   <header id="encabezado">
     <h1>Mercado argentino</h1>
     <p class="sub">Dólar, riesgo país, acciones, bonos, Wall Street y cripto. Datos al <span data-draw="asof" data-source="dolar_hoy" data-field="actualizado" class="dash-skeleton">—</span>.</p>
@@ -359,6 +378,12 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
 </script>
 
 <script>
+(function () {
+  const r = document.getElementById('reloj');
+  const f = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  const tic = () => { r.textContent = f.format(new Date()); };
+  tic(); setInterval(tic, 1000);
+})();
 document.querySelectorAll('.mk [data-swatch]').forEach((i) => { i.style.background = dash.colors[+i.dataset.swatch]; });
 (function () {
   const btns = document.querySelectorAll('#bonos .seg button');
