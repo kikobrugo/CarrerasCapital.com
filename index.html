@@ -34,7 +34,7 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
 <script>
 (function () {
   const IDS = ['dolar_hoy', 'dolar_hist', 'riesgo_pais', 'caucion', 'acciones', 'bonos', 'bonos_corp', 'bonos_pesos', 'wall_street', 'cedears_etf', 'cripto'];
-  const DATA = {}, STATUS = {}, CALCS = {}, DRAWS = [];
+  const DATA = {}, META = {}, STATUS = {}, CALCS = {}, DRAWS = [];
   IDS.forEach((id) => (STATUS[id] = 'loading'));
   window.dash = {
     colors: ['var(--c0)', 'var(--c1)', 'var(--c2)', 'var(--c3)'],
@@ -48,6 +48,7 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
       return { status: STATUS[id] || 'missing', data: DATA[id] || [] };
     },
     calc(id, def) { CALCS[id] = def; },
+    descargado(id) { return META[id] && META[id].descargado; },
     draw(name, fn) { DRAWS.push([name, fn]); },
     render() { render(); },
   };
@@ -60,7 +61,7 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
     render();
     // Carga los datos y los vuelve a pedir cada 5 minutos, así la página abierta se actualiza sola.
     const cargar = () => Promise.all(IDS.map((id) => fetch(`data/${id}.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json())
-      .then((j) => { DATA[id] = j.rows || j; STATUS[id] = 'ok'; })
+      .then((j) => { DATA[id] = j.rows || j; META[id] = j; STATUS[id] = 'ok'; })
       .catch(() => { if (!DATA[id]) STATUS[id] = 'error'; }))).then(render);
     cargar();
     setInterval(() => { if (!document.hidden) cargar(); }, 5 * 60 * 1000);
@@ -309,7 +310,8 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
     const d = dash.data('dolar_hoy');
     if (d.status !== 'loading') el.classList.remove('dash-skeleton');
     if (d.status !== 'ok' || !d.data.length) { el.textContent = '—'; return; }
-    const t = d3.max(d.data, (r) => new Date(r.actualizado));
+    // Hora en que se bajaron los precios (cada 10 minutos en horario de mercado).
+    const t = new Date(dash.descargado('dolar_hoy') || d3.max(d.data, (r) => r.actualizado));
     el.textContent = t.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false }) + ' h';
   });
 })();
