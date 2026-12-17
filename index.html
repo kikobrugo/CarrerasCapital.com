@@ -58,9 +58,13 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
   }
   window.addEventListener('DOMContentLoaded', () => {
     render();
-    Promise.all(IDS.map((id) => fetch(`data/${id}.json?t=${Date.now()}`).then((r) => r.json())
+    // Carga los datos y los vuelve a pedir cada 5 minutos, así la página abierta se actualiza sola.
+    const cargar = () => Promise.all(IDS.map((id) => fetch(`data/${id}.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json())
       .then((j) => { DATA[id] = j.rows || j; STATUS[id] = 'ok'; })
-      .catch(() => { STATUS[id] = 'error'; }))).then(render);
+      .catch(() => { if (!DATA[id]) STATUS[id] = 'error'; }))).then(render);
+    cargar();
+    setInterval(() => { if (!document.hidden) cargar(); }, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(); });
     let w = window.innerWidth;
     window.addEventListener('resize', () => { if (window.innerWidth !== w) { w = window.innerWidth; render(); } });
   });

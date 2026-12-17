@@ -1,11 +1,14 @@
 name: Actualizar datos
 
+# GitHub no garantiza los horarios de "schedule": en repos nuevos o con mucha carga los saltea o atrasa.
+# Por eso cada corrida se queda trabajando y actualiza cada 10 minutos hasta el cierre (18:10 h de
+# Buenos Aires). Alcanza con que arranque uno de los disparos del día para cubrir toda la rueda.
 on:
   schedule:
-    # Cada 15 minutos, de lunes a viernes, de 9 a 18 h de Buenos Aires (12 a 21 UTC).
-    - cron: "*/15 12-21 * * 1-5"
+    # Días hábiles, varios disparos de respaldo entre las 9 y las 18 h de Buenos Aires (12 a 21 UTC).
+    - cron: "7,37 12-20 * * 1-5"
     # Un cierre diario a las 19 h de Buenos Aires, también fines de semana (cripto y riesgo país).
-    - cron: "0 22 * * *"
+    - cron: "4 22 * * *"
   workflow_dispatch:
 
 permissions:
@@ -18,21 +21,30 @@ concurrency:
 jobs:
   actualizar:
     runs-on: ubuntu-latest
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Descargar cotizaciones
-        run: python3 scripts/actualizar_datos.py data
-      - name: Guardar cambios
+      - name: Actualizar cada 10 minutos hasta el cierre
         run: |
           git config user.name "tablero-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data
-          if git diff --cached --quiet; then
-            echo "Sin cambios"
-          else
-            git commit -m "Datos al $(TZ=America/Argentina/Buenos_Aires date '+%d/%m %H:%M')"
-            git push
-          fi
+          inicio=$(date +%s)
+          while true; do
+            python3 scripts/actualizar_datos.py data || echo "Falló una descarga, sigo con la próxima"
+            git add data
+            if git diff --cached --quiet; then
+              echo "Sin cambios"
+            else
+              git commit -q -m "Datos al $(TZ=America/Argentina/Buenos_Aires date '+%d/%m %H:%M')"
+              for i in 1 2 3; do git pull -q --rebase origin main && git push -q && break; sleep 5; done
+            fi
+            # Seguir solo en días hábiles hasta las 21:10 UTC (18:10 h en Buenos Aires) y sin pasar 5,5 h.
+            hora=$(date -u +%H%M); dia=$(date -u +%u)
+            if [ "$dia" -gt 5 ] || [ "$hora" -ge 2110 ] || [ $(( $(date +%s) - inicio )) -gt 19800 ]; then
+              break
+            fi
+            sleep 600
+          done
