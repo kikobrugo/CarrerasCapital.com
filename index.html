@@ -127,7 +127,7 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
   <div class="tiles" id="indicadores">
     <div class="card tile" id="tile-oficial" data-embeddable><div class="lbl">Dólar oficial (venta)</div><div class="big" data-draw="val" data-source="dolar_hoy" data-field="venta" data-where="casa=oficial" data-fmt="ars">—</div><div class="note">Compra <span data-draw="val" data-source="dolar_hoy" data-field="compra" data-where="casa=oficial" data-fmt="ars">—</span></div></div>
     <div class="card tile" id="tile-mep" data-embeddable><div class="lbl">Dólar MEP (venta)</div><div class="big" data-draw="val" data-source="dolar_hoy" data-field="venta" data-where="casa=bolsa" data-fmt="ars">—</div><div class="note">Compra <span data-draw="val" data-source="dolar_hoy" data-field="compra" data-where="casa=bolsa" data-fmt="ars">—</span></div></div>
-    <div class="card tile" id="tile-ccl" data-embeddable><div class="lbl">Dólar CCL (venta)</div><div class="big" data-draw="val" data-source="dolar_hoy" data-field="venta" data-where="casa=contadoconliqui" data-fmt="ars">—</div><div class="note">Brecha con oficial <span data-draw="val" data-source="brecha" data-field="brecha_pct" data-row="0" data-fmt="pct">—</span></div></div>
+    <div class="card tile" id="tile-ccl" data-embeddable><div class="lbl">Dólar CCL (venta)</div><div class="big" data-draw="val" data-source="dolar_hoy" data-field="venta" data-where="casa=contadoconliqui" data-fmt="ars">—</div><div class="note">Brecha con oficial <span data-draw="val" data-source="brecha" data-field="brecha_pct" data-row="0" data-fmt="pct">—</span><br>Brecha con MEP <span data-draw="val" data-source="brecha" data-field="brecha_mep_pct" data-row="0" data-fmt="pct">—</span></div></div>
     <div class="card tile" id="tile-blue" data-embeddable><div class="lbl">Dólar blue (venta)</div><div class="big" data-draw="val" data-source="dolar_hoy" data-field="venta" data-where="casa=blue" data-fmt="ars">—</div><div class="note">Compra <span data-draw="val" data-source="dolar_hoy" data-field="compra" data-where="casa=blue" data-fmt="ars">—</span></div></div>
     <div class="card tile" id="tile-riesgo" data-embeddable><div class="lbl">Riesgo país</div><div class="big" data-draw="val" data-source="rp_resumen" data-field="ultimo" data-row="0" data-fmt="int">—</div><div class="note">Día anterior <span data-draw="val" data-source="rp_resumen" data-field="var_dia" data-row="0" data-fmt="dpts" data-good="down">—</span> · 30 días <span data-draw="val" data-source="rp_resumen" data-field="var_30d" data-row="0" data-fmt="dpts" data-good="down">—</span></div></div>
     <div class="card tile" id="tile-btc" data-embeddable><div class="lbl">Bitcoin (USD)</div><div class="big" data-draw="val" data-source="cripto" data-field="usd" data-where="ticker=BTC" data-fmt="usd0">—</div><div class="note">24 h <span data-draw="val" data-source="cripto" data-field="var_24h_pct" data-where="ticker=BTC" data-fmt="chg">—</span></div></div>
@@ -252,7 +252,7 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
 
   <details id="notas">
     <summary>Qué significa cada dato</summary>
-    <p>MEP y CCL son dólares que se obtienen comprando un bono o acción en pesos y vendiéndolo en dólares: el MEP los deja en una cuenta local y el CCL en el exterior. La brecha compara el CCL con el oficial.</p>
+    <p>MEP y CCL son dólares que se obtienen comprando un bono o acción en pesos y vendiéndolo en dólares: el MEP los deja en una cuenta local y el CCL en el exterior. La brecha compara el CCL con el oficial y con el MEP (canje entre los dos dólares financieros).</p>
     <p>El riesgo país es la diferencia, en puntos básicos, entre lo que rinden los bonos argentinos en dólares y los del Tesoro de EE.UU.</p>
     <p>La TIR de cada bono se calcula con su precio y los pagos de cupón y amortización que le quedan según las condiciones de emisión del canje 2020, con liquidación al día hábil siguiente. Se expresa como tasa anual con capitalización semestral, la convención del mercado internacional. El precio limpio es el de BYMA en dólares cable menos el interés corrido. La duration es el plazo promedio de esos pagos en años, y la paridad compara el precio con el valor técnico (capital que queda más interés corrido).</p>
     <p>Corpo ARG: obligaciones negociables y bonos provinciales en dólares, los mismos que lista bondterminal.com en ARG CORPS. Las condiciones de cada bono (cupón, fechas de pago, amortizaciones) salen de las fichas técnicas de BYMA, y los precios de rescate anticipado de los prospectos. La TIR es a la peor fecha (YTW): si al emisor le conviene rescatar el bono antes, se toma esa fecha. La calificación es la de bondterminal.com al 17 de diciembre de 2026. YPF Luz 2032 y Ciudad de Buenos Aires 2033 no tienen cotización en dólar cable en nuestra fuente y por eso no aparecen.</p>
@@ -339,8 +339,9 @@ dash.calc('brecha', {
   inputs: ['dolar_hoy'],
   fn: (dolares) => {
     const v = (c) => { const r = dolares.find((x) => x.casa === c); return r ? +r.venta : NaN; };
-    const ccl = v('contadoconliqui'), oficial = v('oficial');
-    return [{ ccl, oficial, brecha_pct: Math.round((ccl / oficial - 1) * 10000) / 100 }];
+    const ccl = v('contadoconliqui'), oficial = v('oficial'), mep = v('bolsa');
+    return [{ ccl, oficial, mep, brecha_pct: Math.round((ccl / oficial - 1) * 10000) / 100,
+              brecha_mep_pct: Math.round((ccl / mep - 1) * 10000) / 100 }];
   },
 });
 
