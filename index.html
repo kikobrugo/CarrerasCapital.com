@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mercado argentino</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%232f6fde%27/%3E%3Cpath d=%27M3 11l3-3 2 2 5-5%27 stroke=%27white%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E">
+<meta name="description" content="Tablero del mercado argentino: dólar, riesgo país, caución, bonos, acciones, Wall Street y cripto.">
+<script src="vendor/d3.min.js"></script>
+<style>
+:root {
+  --color-fg: #1d1d1b; --color-fg-muted: #6b6a66; --color-bg: #f7f6f2; --color-panel: #ffffff; --color-border-line: #e4e2dc;
+  --color-ok: #1f8a4c; --color-warn: #b7791f; --color-bad: #c43c3c;
+  --font-anthropic-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --font-anthropic-serif: Georgia, "Times New Roman", serif;
+  --cds-font-size-caption: 12.5px; --cds-font-size-body: 14px; --cds-font-size-heading: 17px; --cds-font-size-title: 30px; --cds-font-weight-medium: 600;
+  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 12px; --cds-gap-lg: 16px; --cds-gap-xl: 24px;
+  --cds-pad-xs: 5px; --cds-pad-sm: 8px; --cds-pad-lg: 16px; --cds-radius: 10px;
+  --cds-chart-grid: #ecebe6; --cds-chart-axis: #c9c7c0; --cds-chart-reference: #9a988f; --cds-text-secondary: #6b6a66;
+  --cds-surface-popover: #ffffff; --cds-border: #dcdad3; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.12);
+  --c0: #2f6fde; --c1: #e07b39; --c2: #2a9d8f; --c3: #b5408a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-fg: #eceae4; --color-fg-muted: #a3a19a; --color-bg: #191918; --color-panel: #232322; --color-border-line: #363532;
+    --color-ok: #4cc47f; --color-bad: #ef6b6b; --cds-chart-grid: #2e2d2b; --cds-chart-axis: #4a4945; --cds-chart-reference: #77756e;
+    --cds-text-secondary: #a3a19a; --cds-surface-popover: #2b2b29; --cds-border: #3e3d3a; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.5);
+    --c0: #6c9cf0; --c1: #f0a06a; --c2: #4fc2b3; --c3: #dd72b4;
+  }
+}
+html, body { margin: 0; background: var(--color-bg); }
+body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 auto; }
+.dash-skeleton { color: transparent !important; background: var(--color-border-line); border-radius: 4px; }
+</style>
+<script>
+(function () {
+  const IDS = ['dolar_hoy', 'dolar_hist', 'riesgo_pais', 'caucion', 'acciones', 'bonos', 'bonos_pesos', 'wall_street', 'cedears_etf', 'cripto'];
+  const DATA = {}, STATUS = {}, CALCS = {}, DRAWS = [];
+  IDS.forEach((id) => (STATUS[id] = 'loading'));
+  window.dash = {
+    colors: ['var(--c0)', 'var(--c1)', 'var(--c2)', 'var(--c3)'],
+    data(id) {
+      if (CALCS[id]) {
+        const ins = CALCS[id].inputs.map((i) => this.data(i));
+        if (ins.some((d) => d.status === 'loading')) return { status: 'loading', data: null };
+        if (ins.some((d) => d.status !== 'ok')) return { status: 'error', data: null };
+        try { return { status: 'ok', data: CALCS[id].fn(...ins.map((d) => d.data)) }; } catch (e) { return { status: 'error', data: null }; }
+      }
+      return { status: STATUS[id] || 'missing', data: DATA[id] || [] };
+    },
+    calc(id, def) { CALCS[id] = def; },
+    draw(name, fn) { DRAWS.push([name, fn]); },
+  };
+  function render() {
+    DRAWS.forEach(([name, fn]) => document.querySelectorAll(`[data-draw="${name}"]`).forEach((el) => {
+      try { fn(el); } catch (e) { console.error(name, e); }
+    }));
+  }
+  window.addEventListener('DOMContentLoaded', () => {
+    render();
+    Promise.all(IDS.map((id) => fetch(`data/${id}.json?t=${Date.now()}`).then((r) => r.json())
+      .then((j) => { DATA[id] = j.rows || j; STATUS[id] = 'ok'; })
+      .catch(() => { STATUS[id] = 'error'; }))).then(render);
+    let w = window.innerWidth;
+    window.addEventListener('resize', () => { if (window.innerWidth !== w) { w = window.innerWidth; render(); } });
+  });
+})();
+</script>
+</head>
+<body>
+<style>
+.mk { font-family: var(--font-anthropic-sans); color: var(--color-fg); display: flex; flex-direction: column; gap: var(--cds-gap-xl); }
+.mk h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+.mk h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+.mk .sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0; }
+.mk .lead { font-size: var(--cds-font-size-body); margin: var(--cds-gap-sm) 0 0; max-width: 70ch; line-height: 1.5; }
+.mk .lead b { font-variant-numeric: tabular-nums; }
+.mk .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: var(--cds-gap-md); }
+.mk .card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+.mk .tile .lbl { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.mk .tile .big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin-top: var(--cds-gap-xs); white-space: nowrap; }
+.mk .tile .note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: var(--cds-gap-xs); font-variant-numeric: tabular-nums; }
+.mk .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--cds-gap-lg); }
+.mk .chart { position: relative; min-height: 260px; }
+.mk .chart svg { display: block; width: 100%; overflow: visible; }
+.mk .chart .axis text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+.mk .chart .axis path, .mk .chart .axis line { stroke: var(--cds-chart-axis); }
+.mk .chart .grid line { stroke: var(--cds-chart-grid); }
+.mk .chart .grid path { display: none; }
+.mk .tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space: nowrap; font-variant-numeric: tabular-nums; z-index: 2; }
+.mk .tip .d { color: var(--cds-text-secondary); margin-bottom: 2px; }
+.mk .legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: var(--cds-gap-xs) 0 var(--cds-gap-sm); }
+.mk .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.mk .tw { overflow-x: auto; }
+.mk table { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-body); font-variant-numeric: tabular-nums; }
+.mk th { text-align: left; font-weight: var(--cds-font-weight-medium); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); border-bottom: 1px solid var(--color-border-line); padding: var(--cds-pad-xs) var(--cds-pad-sm); white-space: nowrap; }
+.mk td { padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+.mk th.n, .mk td.n { text-align: right; }
+.mk td.t { font-weight: var(--cds-font-weight-medium); }
+.mk td.m { color: var(--color-fg-muted); }
+.mk .up { color: var(--color-ok); }
+.mk .down { color: var(--color-bad); }
+.mk .err { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.mk section > .sub { margin-bottom: var(--cds-gap-sm); }
+.mk details { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.mk details p { margin: var(--cds-gap-xs) 0; max-width: 80ch; }
+</style>
+
+<div class="mk">
+  <header id="encabezado">
+    <h1>Mercado argentino</h1>
+    <p class="sub">Dólar, riesgo país, acciones, bonos, Wall Street y cripto. Datos al <span data-draw="asof" data-source="dolar_hoy" data-field="actualizado" class="dash-skeleton">—</span>.</p>
+    <p class="lead" id="resumen">El contado con liquidación cotiza a <b data-draw="val" data-source="dolar_hoy" data-field="venta" data-where="casa=contadoconliqui" data-fmt="ars" class="dash-skeleton">—</b>, una brecha de <b data-draw="val" data-source="brecha" data-field="brecha_pct" data-row="0" data-fmt="pct" class="dash-skeleton">—</b> sobre el oficial. El riesgo país está en <b data-draw="val" data-source="rp_resumen" data-field="ultimo" data-row="0" data-fmt="int" class="dash-skeleton">—</b> puntos, y en el panel líder suben <b data-draw="val" data-source="acc_resumen" data-field="suben" data-row="0" data-fmt="int" class="dash-skeleton">—</b> de <b data-draw="val" data-source="acc_resumen" data-field="total" data-row="0" data-fmt="int" class="dash-skeleton">—</b> acciones en el día.</p>
+  </header>
+
+  <div class="tiles" id="indicadores">
+    <div class="card tile" id="tile-oficial" data-embeddable><div class="lbl">Dólar oficial (venta)</div><div class="big" data-draw="val" data-source="dolar_hoy" data-field="venta" data-where="casa=oficial" data-fmt="ars">—</div><div class="note">Compra <span data-draw="val" data-source="dolar_hoy" data-field="compra" data-where="casa=oficial" data-fmt="ars">—</span></div></div>
+    <div class="card tile" id="tile-mep" data-embeddable><div class="lbl">Dólar MEP (venta)</div><div class="big" data-draw="val" data-source="dolar_hoy" data-field="venta" data-where="casa=bolsa" data-fmt="ars">—</div><div class="note">Compra <span data-draw="val" data-source="dolar_hoy" data-field="compra" data-where="casa=bolsa" data-fmt="ars">—</span></div></div>
+    <div class="card tile" id="tile-ccl" data-embeddable><div class="lbl">Dólar CCL (venta)</div><div class="big" data-draw="val" data-source="dolar_hoy" data-field="venta" data-where="casa=contadoconliqui" data-fmt="ars">—</div><div class="note">Brecha con oficial <span data-draw="val" data-source="brecha" data-field="brecha_pct" data-row="0" data-fmt="pct">—</span></div></div>
+    <div class="card tile" id="tile-blue" data-embeddable><div class="lbl">Dólar blue (venta)</div><div class="big" data-draw="val" data-source="dolar_hoy" data-field="venta" data-where="casa=blue" data-fmt="ars">—</div><div class="note">Compra <span data-draw="val" data-source="dolar_hoy" data-field="compra" data-where="casa=blue" data-fmt="ars">—</span></div></div>
+    <div class="card tile" id="tile-riesgo" data-embeddable><div class="lbl">Riesgo país</div><div class="big" data-draw="val" data-source="rp_resumen" data-field="ultimo" data-row="0" data-fmt="int">—</div><div class="note">Día anterior <span data-draw="val" data-source="rp_resumen" data-field="var_dia" data-row="0" data-fmt="dpts" data-good="down">—</span> · 30 días <span data-draw="val" data-source="rp_resumen" data-field="var_30d" data-row="0" data-fmt="dpts" data-good="down">—</span></div></div>
+    <div class="card tile" id="tile-btc" data-embeddable><div class="lbl">Bitcoin (USD)</div><div class="big" data-draw="val" data-source="cripto" data-field="usd" data-where="ticker=BTC" data-fmt="usd0">—</div><div class="note">24 h <span data-draw="val" data-source="cripto" data-field="var_24h_pct" data-where="ticker=BTC" data-fmt="chg">—</span></div></div>
+    <div class="card tile" id="tile-caucion" data-embeddable><div class="lbl">Caución en pesos, 1 día (TNA)</div><div class="big" data-draw="val" data-source="caucion" data-field="tna_pct" data-where="id=ARS-1" data-fmt="pct">—</div><div class="note">7 días <span data-draw="val" data-source="caucion" data-field="tna_pct" data-where="id=ARS-7" data-fmt="pct">—</span> · 30 días <span data-draw="val" data-source="caucion" data-field="tna_pct" data-where="id=ARS-30" data-fmt="pct">—</span><br>En dólares, 1 día <span data-draw="val" data-source="caucion" data-field="tna_pct" data-where="id=USD-1" data-fmt="pct">—</span></div></div>
+  </div>
+
+  <div class="grid2">
+    <section class="card" id="dolar-historia" data-embeddable>
+      <h2>Dólar en el último año</h2>
+      <p class="sub">Precio de venta en pesos, por día.</p>
+      <div class="legend"><span><i data-swatch="0"></i>Oficial</span><span><i data-swatch="1"></i>MEP</span><span><i data-swatch="2"></i>CCL</span><span><i data-swatch="3"></i>Blue</span></div>
+      <div class="chart" data-draw="dolarChart" data-source="dolar_hist"></div>
+    </section>
+    <section class="card" id="riesgo-historia" data-embeddable>
+      <h2>Riesgo país en el último año</h2>
+      <p class="sub">Puntos básicos (EMBI de JP Morgan para Argentina), cierre diario.</p>
+      <div class="legend"><span><i data-swatch="0"></i>Riesgo país</span></div>
+      <div class="chart" data-draw="rpChart" data-source="riesgo_pais"></div>
+    </section>
+  </div>
+
+  <section class="card" id="acciones" data-embeddable>
+    <h2>Acciones del panel líder</h2>
+    <p class="sub">Variación del día en BYMA, en pesos. Las acciones que más suben arriba.</p>
+    <div class="grid2">
+      <div class="chart" data-draw="accBars" data-source="acciones"></div>
+      <div class="tw">
+        <table data-source="acciones" data-row-key="ticker">
+          <thead><tr><th data-field="ticker">Ticker</th><th data-field="empresa">Empresa</th><th class="n" data-field="precio">Precio ($)</th><th class="n" data-field="var_pct">Var. día</th></tr></thead>
+          <tbody data-draw="accTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="bonos" data-embeddable>
+    <h2>Bonos soberanos en dólares</h2>
+    <p class="sub">Bonares (ley local) y Globales (ley Nueva York), especie D: precio en dólares MEP cada 100 nominales originales, con su TIR (efectiva anual), duration y paridad.</p>
+    <div class="grid2">
+      <div id="curva-tir">
+        <div class="legend"><span><i data-swatch="0"></i>Bonares (ley local)</span><span><i data-swatch="1"></i>Globales (ley NY)</span></div>
+        <div class="chart" data-draw="tirChart" data-source="bonos"></div>
+        <p class="sub">Curva de rendimientos: TIR según duration (años).</p>
+      </div>
+      <div class="tw">
+        <table data-source="bonos" data-row-key="ticker">
+          <thead><tr><th data-field="ticker">Ticker</th><th data-field="bono">Bono</th><th class="n" data-field="precio">Precio (USD)</th><th class="n" data-field="var_pct">Var. día</th><th class="n" data-field="tir_pct">TIR</th><th class="n" data-field="duration">Duration</th><th class="n" data-field="paridad_pct">Paridad</th></tr></thead>
+          <tbody data-draw="bonosTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="bonos-pesos" data-embeddable>
+    <h2>Bonos en pesos</h2>
+    <p class="sub">Lecaps y Boncaps (tasa fija) y Boncer (ajustan por inflación, CER). Precio en pesos cada 100 nominales, ordenados por vencimiento.</p>
+    <div class="tw">
+      <table data-source="bonos_pesos" data-row-key="ticker">
+        <thead><tr><th data-field="ticker">Ticker</th><th data-field="tipo">Tipo</th><th data-field="vence">Vence</th><th class="n" data-field="precio">Precio ($)</th><th class="n" data-field="var_pct">Var. día</th><th class="n" data-field="pago_final">Pago final</th><th class="n" data-field="tem_pct">TEM</th><th class="n" data-field="tna_pct">TNA</th><th class="n" data-field="tea_pct">TEA</th></tr></thead>
+        <tbody data-draw="pesosTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <section class="card" id="wall-street" data-embeddable>
+      <h2>Wall Street</h2>
+      <p class="sub">ADRs argentinos y grandes tecnológicas, en dólares en Nueva York.</p>
+      <div class="tw">
+        <table data-source="wall_street" data-row-key="ticker">
+          <thead><tr><th data-field="ticker">Ticker</th><th data-field="grupo">Grupo</th><th class="n" data-field="precio">Precio (USD)</th><th class="n" data-field="var_pct">Var. día</th></tr></thead>
+          <tbody data-draw="wallTable"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="card" id="etfs" data-embeddable>
+      <h2>ETFs vía CEDEARs</h2>
+      <p class="sub">CEDEARs de ETFs que cotizan en BYMA, en pesos.</p>
+      <div class="tw">
+        <table data-source="cedears_etf" data-row-key="ticker">
+          <thead><tr><th data-field="ticker">Ticker</th><th data-field="descripcion">Sigue a</th><th class="n" data-field="precio">Precio ($)</th><th class="n" data-field="var_pct">Var. día</th></tr></thead>
+          <tbody data-draw="etfTable"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" id="cripto" data-embeddable>
+    <h2>Cripto</h2>
+    <p class="sub">Precio en dólares y en pesos, y variación en las últimas 24 horas.</p>
+    <div class="tw">
+      <table data-source="cripto" data-row-key="ticker">
+        <thead><tr><th data-field="ticker">Ticker</th><th data-field="nombre">Nombre</th><th class="n" data-field="usd">USD</th><th class="n" data-field="ars">ARS</th><th class="n" data-field="var_24h_pct">Var. 24 h</th></tr></thead>
+        <tbody data-draw="criptoTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details id="notas">
+    <summary>Qué significa cada dato</summary>
+    <p>MEP y CCL son dólares que se obtienen comprando un bono o acción en pesos y vendiéndolo en dólares: el MEP los deja en una cuenta local y el CCL en el exterior. La brecha compara el CCL con el oficial.</p>
+    <p>El riesgo país es la diferencia, en puntos básicos, entre lo que rinden los bonos argentinos en dólares y los del Tesoro de EE.UU.</p>
+    <p>La TIR de cada bono se calcula con su precio y los pagos de cupón y amortización que le quedan según las condiciones de emisión del canje 2020, con liquidación al día hábil siguiente, y se expresa como tasa efectiva anual. Supone que el precio incluye el interés corrido. La duration es el plazo promedio de esos pagos en años, y la paridad compara el precio con el valor técnico (capital que queda más interés corrido).</p>
+    <p>En Lecaps y Boncaps, la tasa sale de comparar el precio con el pago al vencimiento cada 100 nominales, con liquidación al día hábil siguiente: TNA = ganancia × 365 / días, TEA = tasa efectiva anual, y TEM = su equivalente mensual. Los Boncer todavía no tienen tasa calculada.</p>
+    <p>Los datos se actualizan solos cada 15 minutos en días hábiles, de 9 a 18 h. Los precios de mercado pueden tener demora y el blue es una referencia informal. Fuentes: DolarApi, ArgentinaDatos, Data912, CoinGecko y BYMA. Nada de esto es una recomendación de inversión.</p>
+  </details>
+</div>
+
+<script>
+(function () {
+  const loc = d3.formatLocale({ decimal: ',', thousands: '.', grouping: [3], currency: ['$', ''] });
+  const f2 = loc.format(',.2f'), f0 = loc.format(',.0f');
+  const num = (v) => (v == null || v === '' ? NaN : +v);
+  const fmt = {
+    ars: (v) => '$' + (Math.abs(v) >= 1000 ? f0(v) : f2(v)),
+    usd: (v) => 'US$' + (v >= 1000 ? f0(v) : f2(v)),
+    usd0: (v) => 'US$' + f0(v),
+    int: (v) => f0(v),
+    pct: (v) => f2(v) + '%',
+    pct1: (v) => loc.format(',.1f')(v) + '%',
+    chg: (v) => (v > 0 ? '+' : '') + f2(v) + '%',
+    dpts: (v) => (v > 0 ? '+' : '') + f0(v),
+    n: (v) => (Math.abs(v) >= 1000 ? f0(v) : f2(v)),
+  };
+  window.mkFmt = fmt;
+  window.mkNum = num;
+  window.mkLoc = loc;
+
+  function findRow(rows, el) {
+    if (el.dataset.row != null) return rows[+el.dataset.row];
+    const w = el.dataset.where;
+    if (!w) return rows[0];
+    const conds = w.split('&').map((p) => p.split('=').map(decodeURIComponent));
+    return rows.find((r) => conds.every(([k, v]) => String(r[k]) === v));
+  }
+
+  dash.draw('val', (el) => {
+    const d = dash.data(el.dataset.source);
+    if (d.status !== 'loading') el.classList.remove('dash-skeleton');
+    el.classList.remove('up', 'down');
+    const rows = Array.isArray(d.data) ? d.data : [];
+    const row = d.status === 'ok' ? findRow(rows, el) : null;
+    const v = row ? num(row[el.dataset.field]) : NaN;
+    if (isNaN(v)) { el.textContent = '—'; return; }
+    el.textContent = (fmt[el.dataset.fmt] || fmt.n)(v);
+    const good = el.dataset.good;
+    if (el.dataset.fmt === 'chg' || good) {
+      const better = good === 'down' ? v < 0 : v > 0;
+      if (v !== 0) el.classList.add(better ? 'up' : 'down');
+    }
+  });
+
+  dash.draw('asof', (el) => {
+    const d = dash.data('dolar_hoy');
+    if (d.status !== 'loading') el.classList.remove('dash-skeleton');
+    if (d.status !== 'ok' || !d.data.length) { el.textContent = '—'; return; }
+    const t = d3.max(d.data, (r) => new Date(r.actualizado));
+    el.textContent = t.toLocaleString('es-AR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ' h';
+  });
+})();
+</script>
+
+<script>
+document.querySelectorAll('.mk [data-swatch]').forEach((i) => { i.style.background = dash.colors[+i.dataset.swatch]; });
+dash.calc('brecha', {
+  title: 'Brecha CCL contra oficial',
+  description: 'Cuánto más caro está el dólar CCL que el oficial, en porcentaje, usando el precio de venta.',
+  inputs: ['dolar_hoy'],
+  fn: (dolares) => {
+    const v = (c) => { const r = dolares.find((x) => x.casa === c); return r ? +r.venta : NaN; };
+    const ccl = v('contadoconliqui'), oficial = v('oficial');
+    return [{ ccl, oficial, brecha_pct: Math.round((ccl / oficial - 1) * 10000) / 100 }];
+  },
+});
+
+dash.calc('rp_resumen', {
+  title: 'Riesgo país: último dato y variación',
+  description: 'Último valor del riesgo país, y su cambio en puntos contra el dato anterior y contra el de 30 días antes.',
+  inputs: ['riesgo_pais'],
+  fn: (serie) => {
+    const s = serie.filter((r) => r.puntos != null).slice().sort((a, b) => d3.ascending(a.fecha, b.fecha));
+    if (!s.length) return [];
+    const last = s[s.length - 1];
+    const prev = s.length > 1 ? s[s.length - 2] : null;
+    const lim = new Date(Date.parse(last.fecha) - 30 * 864e5).toISOString().slice(0, 10);
+    const base30 = s.filter((r) => r.fecha <= lim).pop();
+    return [{
+      fecha: last.fecha,
+      ultimo: +last.puntos,
+      var_dia: prev ? +last.puntos - +prev.puntos : null,
+      var_30d: base30 ? +last.puntos - +base30.puntos : null,
+    }];
+  },
+});
+
+dash.calc('acc_resumen', {
+  title: 'Panel líder: cuántas suben',
+  description: 'Cuenta las acciones del panel líder que suben en el día, sobre el total con precio.',
+  inputs: ['acciones'],
+  fn: (acciones) => [{ suben: acciones.filter((r) => +r.var_pct > 0).length, total: acciones.length }],
+});
+</script>
+
+<script>
+(function () {
+  const parse = d3.utcParse('%Y-%m-%d');
+  const fmtDay = (d) => d.toLocaleDateString('es-AR', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
+
+  function failMsg(el, d) {
+    if (d.status === 'error') {
+      const p = document.createElement('p'); p.className = 'err'; p.textContent = 'No se pudieron cargar estos datos.';
+      el.replaceChildren(p);
+    } else el.replaceChildren();
+  }
+
+  function lineChart(el, d, series, yFmt) {
+    if (d.status !== 'ok') return failMsg(el, d);
+    const rows = d.data.map((r) => ({ ...r, _d: parse(r.fecha) })).filter((r) => r._d).sort((a, b) => a._d - b._d);
+    const W = el.clientWidth || 400, H = 260;
+    el.replaceChildren();
+    const svg = d3.select(el).append('svg').attr('height', H).attr('role', 'img')
+      .attr('aria-label', series.map((s) => s.label).join(', ') + ' por día en el último año');
+    const vals = rows.flatMap((r) => series.filter((s) => r[s.key] != null).map((s) => +r[s.key]).filter((v) => !isNaN(v)));
+    const y = d3.scaleLinear().domain(d3.extent(vals)).nice();
+    const probe = svg.append('g').attr('class', 'axis').call(d3.axisLeft(y).ticks(5).tickFormat(yFmt));
+    let ml = 0; probe.selectAll('text').each(function () { ml = Math.max(ml, this.getComputedTextLength()); });
+    probe.remove();
+    const m = { t: 8, r: 16, b: 24, l: ml + 12 };
+    const x = d3.scaleUtc().domain(d3.extent(rows, (r) => r._d)).range([m.l, W - m.r]);
+    y.range([H - m.b, m.t]);
+    svg.append('g').attr('class', 'grid').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat(''));
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(yFmt));
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`)
+      .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - m.l) / 90))).tickFormat((t) => t.toLocaleDateString('es-AR', { timeZone: 'UTC', month: 'short', year: '2-digit' })));
+    series.forEach((s, i) => {
+      svg.append('path').datum(rows.filter((r) => r[s.key] != null && !isNaN(+r[s.key])))
+        .attr('fill', 'none').attr('stroke-width', 1.75).style('stroke', dash.colors[s.c ?? i])
+        .attr('d', d3.line().x((r) => x(r._d)).y((r) => y(+r[s.key])));
+    });
+    const rule = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-reference)').attr('visibility', 'hidden');
+    const dots = series.map((s, i) => svg.append('circle').attr('r', 3.5).style('fill', dash.colors[s.c ?? i]).attr('visibility', 'hidden'));
+    const tip = d3.select(el).append('div').attr('class', 'tip').style('display', 'none');
+    const bis = d3.bisector((r) => r._d).center;
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', Math.max(0, W - m.l - m.r)).attr('height', H - m.t - m.b)
+      .attr('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px] = d3.pointer(ev);
+        const r = rows[bis(rows, x.invert(px))];
+        if (!r) return;
+        const cx = x(r._d);
+        rule.attr('x1', cx).attr('x2', cx).attr('visibility', 'visible');
+        series.forEach((s, i) => {
+          const v = +r[s.key];
+          dots[i].attr('cx', cx).attr('cy', isNaN(v) || r[s.key] == null ? -99 : y(v)).attr('visibility', isNaN(v) || r[s.key] == null ? 'hidden' : 'visible');
+        });
+        tip.style('display', null).replaceChildren();
+        tip.append('div').attr('class', 'd').text(fmtDay(r._d));
+        series.forEach((s) => { if (r[s.key] != null) tip.append('div').text(`${s.label}: ${yFmt(+r[s.key])}`); });
+        const tw = tip.node().offsetWidth;
+        tip.style('left', Math.min(Math.max(0, cx + 12), W - tw) + 'px').style('top', '8px');
+      })
+      .on('pointerleave', () => { tip.style('display', 'none'); rule.attr('visibility', 'hidden'); dots.forEach((c) => c.attr('visibility', 'hidden')); });
+  }
+
+  dash.draw('dolarChart', (el) => lineChart(el, dash.data('dolar_hist'), [
+    { key: 'oficial', label: 'Oficial' }, { key: 'mep', label: 'MEP' }, { key: 'ccl', label: 'CCL' }, { key: 'blue', label: 'Blue' },
+  ], (v) => '$' + window.mkLoc.format(',.0f')(v)));
+
+  dash.draw('rpChart', (el) => lineChart(el, dash.data('riesgo_pais'), [{ key: 'puntos', label: 'Riesgo país' }], window.mkLoc.format(',.0f')));
+
+  dash.draw('accBars', (el) => {
+    const d = dash.data('acciones');
+    if (d.status !== 'ok') return failMsg(el, d);
+    const rows = d.data.slice().sort((a, b) => +b.var_pct - +a.var_pct);
+    const W = el.clientWidth || 400, bh = 20, m = { t: 4, r: 56, b: 4, l: 56 };
+    const H = rows.length * bh + m.t + m.b;
+    el.replaceChildren();
+    const svg = d3.select(el).append('svg').attr('height', H).attr('role', 'img').attr('aria-label', 'Variación diaria de cada acción del panel líder');
+    const ext = d3.max(rows, (r) => Math.abs(+r.var_pct)) || 1;
+    const x = d3.scaleLinear().domain([-ext, ext]).range([m.l, W - m.r]);
+    const y = d3.scaleBand().domain(rows.map((r) => r.ticker)).range([m.t, H - m.b]).padding(0.25);
+    svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-axis)');
+    const tip = d3.select(el).append('div').attr('class', 'tip').style('display', 'none');
+    const g = svg.selectAll('g.b').data(rows).join('g').attr('class', 'b');
+    g.append('rect').attr('x', (r) => Math.min(x(0), x(+r.var_pct))).attr('y', (r) => y(r.ticker))
+      .attr('width', (r) => Math.max(1, Math.abs(x(+r.var_pct) - x(0)))).attr('height', y.bandwidth()).attr('rx', 2)
+      .style('fill', (r) => (+r.var_pct >= 0 ? 'var(--color-ok)' : 'var(--color-bad)'));
+    g.append('text').attr('x', m.l - 6).attr('y', (r) => y(r.ticker) + y.bandwidth() / 2).attr('dy', '0.35em').attr('text-anchor', 'end')
+      .style('fill', 'var(--color-fg)').style('font-size', 'var(--cds-font-size-caption)').text((r) => r.ticker);
+    g.append('text').attr('x', (r) => (+r.var_pct >= 0 ? x(+r.var_pct) + 4 : x(0) + 4)).attr('y', (r) => y(r.ticker) + y.bandwidth() / 2).attr('dy', '0.35em')
+      .style('fill', 'var(--cds-text-secondary)').style('font-size', 'var(--cds-font-size-caption)').style('font-variant-numeric', 'tabular-nums')
+      .text((r) => window.mkFmt.chg(+r.var_pct));
+    g.append('rect').attr('x', 0).attr('width', W).attr('y', (r) => y(r.ticker) - 2).attr('height', bh).attr('fill', 'transparent')
+      .on('pointerenter pointermove', (ev, r) => {
+        tip.style('display', null).replaceChildren();
+        tip.append('div').attr('class', 'd').text(`${r.ticker} · ${r.empresa || ''}`);
+        tip.append('div').text(`Precio: ${window.mkFmt.ars(+r.precio)}`);
+        tip.append('div').text(`Var. día: ${window.mkFmt.chg(+r.var_pct)}`);
+        const [px, py] = d3.pointer(ev, el);
+        const tw = tip.node().offsetWidth;
+        tip.style('left', Math.min(Math.max(0, px + 12), W - tw) + 'px').style('top', py + 12 + 'px');
+      })
+      .on('pointerleave', () => tip.style('display', 'none'));
+  });
+
+  dash.draw('tirChart', (el) => {
+    const d = dash.data('bonos');
+    if (d.status !== 'ok') return failMsg(el, d);
+    const rows = d.data.filter((r) => r.tir_pct != null && r.duration != null).map((r) => ({ ...r, tir: +r.tir_pct, dur: +r.duration, ley: r.legislacion === 'Ley NY' ? 1 : 0 }));
+    const W = el.clientWidth || 400, H = 260;
+    el.replaceChildren();
+    const svg = d3.select(el).append('svg').attr('height', H).attr('role', 'img').attr('aria-label', 'TIR de cada bono según su duration, Bonares y Globales');
+    const pf = (v) => window.mkLoc.format(',.0f')(v) + '%';
+    const y = d3.scaleLinear().domain(d3.extent(rows, (r) => r.tir)).nice();
+    const probe = svg.append('g').attr('class', 'axis').call(d3.axisLeft(y).ticks(5).tickFormat(pf));
+    let ml = 0; probe.selectAll('text').each(function () { ml = Math.max(ml, this.getComputedTextLength()); });
+    probe.remove();
+    const m = { t: 12, r: 44, b: 24, l: ml + 12 };
+    const x = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.dur) * 1.08 || 1]).nice().range([m.l, W - m.r]);
+    y.range([H - m.b, m.t]);
+    svg.append('g').attr('class', 'grid').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat(''));
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(pf));
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - m.l) / 70))).tickFormat((v) => v + ' a'));
+    [0, 1].forEach((ley) => {
+      const pts = rows.filter((r) => r.ley === ley).sort((a, b) => a.dur - b.dur);
+      svg.append('path').datum(pts).attr('fill', 'none').attr('stroke-width', 1.25).style('stroke', dash.colors[ley]).style('opacity', 0.6)
+        .attr('d', d3.line().x((r) => x(r.dur)).y((r) => y(r.tir)));
+    });
+    const tip = d3.select(el).append('div').attr('class', 'tip').style('display', 'none');
+    const g = svg.selectAll('g.p').data(rows).join('g').attr('class', 'p');
+    g.append('circle').attr('cx', (r) => x(r.dur)).attr('cy', (r) => y(r.tir)).attr('r', 4.5).style('fill', (r) => dash.colors[r.ley]);
+    g.append('text').attr('x', (r) => x(r.dur) + 7).attr('y', (r) => y(r.tir)).attr('dy', '0.35em')
+      .style('fill', 'var(--cds-text-secondary)').style('font-size', 'var(--cds-font-size-caption)').text((r) => r.ticker.slice(0, 4));
+    g.append('circle').attr('cx', (r) => x(r.dur)).attr('cy', (r) => y(r.tir)).attr('r', 12).attr('fill', 'transparent')
+      .on('pointerenter pointermove', (ev, r) => {
+        tip.style('display', null).replaceChildren();
+        tip.append('div').attr('class', 'd').text(`${r.ticker} · ${r.bono}`);
+        tip.append('div').text(`TIR: ${window.mkFmt.pct(r.tir)}`);
+        tip.append('div').text(`Duration: ${window.mkFmt.n(r.dur)} años`);
+        tip.append('div').text(`Precio: US$${window.mkFmt.n(+r.precio)}`);
+        const [px, py] = d3.pointer(ev, el);
+        const tw = tip.node().offsetWidth;
+        tip.style('left', Math.min(Math.max(0, px + 12), W - tw) + 'px').style('top', py + 12 + 'px');
+      })
+      .on('pointerleave', () => tip.style('display', 'none'));
+  });
+
+  function table(name, id, cols) {
+    dash.draw(name, (tb) => {
+      const d = dash.data(id);
+      tb.replaceChildren();
+      if (d.status !== 'ok') {
+        if (d.status === 'error') {
+          const tr = tb.insertRow(), td = tr.insertCell(); td.colSpan = cols.length; td.className = 'err'; td.textContent = 'No se pudieron cargar estos datos.';
+        }
+        return;
+      }
+      const rows = d.data.slice();
+      for (const r of rows) {
+        const tr = tb.insertRow();
+        for (const c of cols) {
+          const td = tr.insertCell();
+          const raw = r[c.f];
+          if (c.fmt) {
+            const v = window.mkNum(raw);
+            td.textContent = isNaN(v) ? '—' : window.mkFmt[c.fmt](v);
+            td.className = 'n';
+            if (c.fmt === 'chg' && v !== 0 && !isNaN(v)) td.classList.add(v > 0 ? 'up' : 'down');
+          } else if (c.date && raw) {
+            const p = String(raw).split('-').map(Number);
+            const dt = new Date(Date.UTC(p[0], p[1] - 1, p[2] || 1));
+            td.textContent = dt.toLocaleDateString('es-AR', p[2] ? { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' } : { timeZone: 'UTC', month: 'short', year: 'numeric' });
+            td.className = 'm';
+          } else {
+            td.textContent = raw ?? '';
+            td.className = c.f === 'ticker' ? 't' : 'm';
+          }
+        }
+      }
+    });
+  }
+  table('accTable', 'acciones', [{ f: 'ticker' }, { f: 'empresa' }, { f: 'precio', fmt: 'ars' }, { f: 'var_pct', fmt: 'chg' }]);
+  table('bonosTable', 'bonos', [{ f: 'ticker' }, { f: 'bono' }, { f: 'precio', fmt: 'n' }, { f: 'var_pct', fmt: 'chg' }, { f: 'tir_pct', fmt: 'pct' }, { f: 'duration', fmt: 'n' }, { f: 'paridad_pct', fmt: 'pct1' }]);
+  table('pesosTable', 'bonos_pesos', [{ f: 'ticker' }, { f: 'tipo' }, { f: 'vence', date: true }, { f: 'precio', fmt: 'n' }, { f: 'var_pct', fmt: 'chg' }, { f: 'pago_final', fmt: 'n' }, { f: 'tem_pct', fmt: 'pct' }, { f: 'tna_pct', fmt: 'pct' }, { f: 'tea_pct', fmt: 'pct' }]);
+  table('wallTable', 'wall_street', [{ f: 'ticker' }, { f: 'grupo' }, { f: 'precio', fmt: 'n' }, { f: 'var_pct', fmt: 'chg' }]);
+  table('etfTable', 'cedears_etf', [{ f: 'ticker' }, { f: 'descripcion' }, { f: 'precio', fmt: 'ars' }, { f: 'var_pct', fmt: 'chg' }]);
+  table('criptoTable', 'cripto', [{ f: 'ticker' }, { f: 'nombre' }, { f: 'usd', fmt: 'n' }, { f: 'ars', fmt: 'n' }, { f: 'var_24h_pct', fmt: 'chg' }]);
+})();
+</script>
+
+</body>
+</html>
