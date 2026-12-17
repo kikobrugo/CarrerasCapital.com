@@ -33,7 +33,7 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
 </style>
 <script>
 (function () {
-  const IDS = ['dolar_hoy', 'dolar_hist', 'riesgo_pais', 'caucion', 'acciones', 'bonos', 'bonos_corp', 'bonos_pesos', 'wall_street', 'cedears_etf', 'cripto'];
+  const IDS = ['dolar_hoy', 'dolar_hist', 'riesgo_pais', 'caucion', 'acciones', 'bonos', 'bonos_corp', 'bonos_pesos', 'wall_street', 'cedears_etf', 'cedears_acc', 'cripto'];
   const DATA = {}, META = {}, STATUS = {}, CALCS = {}, DRAWS = [];
   IDS.forEach((id) => (STATUS[id] = 'loading'));
   window.dash = {
@@ -108,6 +108,18 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
 .mk .err { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
 .mk section > .sub { margin-bottom: var(--cds-gap-sm); }
 .mk details { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.cinta { position: sticky; top: 0; z-index: 10; background: #0a0e13; border-bottom: 1px solid #ffb00055; overflow: hidden; white-space: nowrap; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; line-height: 34px; height: 34px; margin: -24px calc(50% - 50vw) 20px; }
+.cinta-pista { display: inline-flex; animation: cinta-correr var(--dur, 120s) linear infinite; will-change: transform; }
+.cinta:hover .cinta-pista, .cinta:focus .cinta-pista { animation-play-state: paused; }
+.cinta .it { display: inline-flex; gap: 6px; padding: 0 14px; border-right: 1px solid #ffffff14; font-variant-numeric: tabular-nums; }
+.cinta .grp { color: #0a0e13; background: #ffb000; font-weight: 700; padding: 0 10px; letter-spacing: .04em; }
+.cinta .tk { color: #ffb000; font-weight: 700; }
+.cinta .px { color: #e6edf3; }
+.cinta .up { color: #3ddc84; }
+.cinta .down { color: #ff5f56; }
+.cinta .eq { color: #8b949e; }
+@keyframes cinta-correr { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .cinta { overflow-x: auto; } .cinta-pista { animation: none; } }
 .mk .seg { display: inline-flex; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); overflow: hidden; margin-bottom: var(--cds-gap-md); }
 .mk .seg button { font: inherit; font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); background: transparent; color: var(--color-fg-muted); border: 0; padding: 6px 14px; cursor: pointer; }
 .mk #pan-corp .grid2 { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
@@ -118,6 +130,9 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
 .mk details p { margin: var(--cds-gap-xs) 0; max-width: 80ch; }
 </style>
 
+<div class="cinta" aria-label="Cinta de precios: CEDEARs, ETFs y acciones de EE.UU." tabindex="0">
+  <div class="cinta-pista" data-draw="cinta"></div>
+</div>
 <div class="mk">
   <header id="encabezado">
     <h1>Mercado argentino</h1>
@@ -304,6 +319,32 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
       const better = good === 'down' ? v < 0 : v > 0;
       if (v !== 0) el.classList.add(better ? 'up' : 'down');
     }
+  });
+
+  dash.draw('cinta', (el) => {
+    const grupos = [['CEDEARs', 'cedears_acc', '$'], ['ETF', 'cedears_etf', '$'], ['EE.UU.', 'wall_street', 'US$']];
+    const frag = document.createDocumentFragment();
+    let n = 0;
+    for (const [nombre, id, mon] of grupos) {
+      const d = dash.data(id);
+      if (d.status !== 'ok' || !d.data.length) continue;
+      const g = document.createElement('span'); g.className = 'grp'; g.textContent = nombre; frag.appendChild(g);
+      for (const r of d.data) {
+        const v = +r.var_pct, it = document.createElement('span'); it.className = 'it';
+        const tk = document.createElement('span'); tk.className = 'tk'; tk.textContent = r.ticker;
+        const px = document.createElement('span'); px.className = 'px'; px.textContent = mon + window.mkLoc.format(',.2f')(+r.precio);
+        const ch = document.createElement('span'); ch.className = v > 0 ? 'up' : v < 0 ? 'down' : 'eq';
+        ch.textContent = (v > 0 ? '▲ +' : v < 0 ? '▼ ' : '■ ') + window.mkLoc.format(',.2f')(v) + '%';
+        it.append(tk, px, ch); frag.appendChild(it); n++;
+      }
+    }
+    el.replaceChildren();
+    if (!n) return;
+    const a = document.createElement('div'); a.style.display = 'inline-flex'; a.appendChild(frag);
+    el.append(a, a.cloneNode(true));
+    el.lastChild.setAttribute('aria-hidden', 'true');
+    // Velocidad constante de unos 60 píxeles por segundo, sin importar cuántos precios haya.
+    el.style.setProperty('--dur', Math.max(30, Math.round(el.firstChild.scrollWidth / 60)) + 's');
   });
 
   dash.draw('asof', (el) => {

@@ -236,6 +236,11 @@ wall += [dict(r, grupo="ADR argentino" if r["ticker"] == "VIST" else "EE.UU.")
 save("wall_street", wall, "https://data912.com/live/usa_adrs, https://data912.com/live/usa_stocks")
 
 # --- CEDEARs de ETFs (ARS) ---
+# --- CEDEARs de acciones (en pesos) ---
+CEDEARS = ["AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "META", "TSLA", "MELI", "KO", "BRKB", "JPM", "WMT",
+           "NFLX", "AMD", "XOM", "V", "BABA", "PBR"]
+save("cedears_acc", panel("https://data912.com/live/arg_cedears", CEDEARS), "https://data912.com/live/arg_cedears")
+
 ETFS = {
     "SPY": "S&P 500", "QQQ": "Nasdaq 100", "DIA": "Dow Jones", "IWM": "Russell 2000",
     "VEA": "Mercados desarrollados", "EEM": "Mercados emergentes", "EWZ": "Brasil",
