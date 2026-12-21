@@ -21,7 +21,7 @@ concurrency:
 jobs:
   actualizar:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,9 +41,10 @@ jobs:
               git commit -q -m "Datos al $(TZ=America/Argentina/Buenos_Aires date '+%d/%m %H:%M')"
               for i in 1 2 3; do git pull -q --rebase origin main && git push -q && break; sleep 5; done
             fi
-            # Seguir solo en días hábiles hasta las 21:10 UTC (18:10 h en Buenos Aires) y sin pasar 5,5 h.
+            # Seguir solo en días hábiles hasta las 21:10 UTC (18:10 h en Buenos Aires), como mucho 5 h 45 min por corrida.
             hora=$(date -u +%H%M); dia=$(date -u +%u)
-            if [ "$dia" -gt 5 ] || [ "$hora" -ge 2110 ] || [ $(( $(date +%s) - inicio )) -gt 19800 ]; then
+            # Fuera del horario de mercado (antes de las 8:30 o después de las 18:10 h) actualiza una sola vez.
+            if [ "$dia" -gt 5 ] || [ "$hora" -lt 1130 ] || [ "$hora" -ge 2110 ] || [ $(( $(date +%s) - inicio )) -gt 20700 ]; then
               break
             fi
             sleep 600
