@@ -134,3 +134,25 @@ def analizar(b, liq, dirty=None, clean=None):
                 ytw_pct=round(ytw * 100, 2), call=call.isoformat() if call else None,
                 duration=round(mac / (1 + ytw / 2), 2), residual=round(resid, 2),
                 paridad_pct=round(dirty / (resid + accr) * 100, 1))
+
+
+def flujos(b, liq):
+    """Pagos futuros cada 100 nominales originales: [(fecha, cupón, amortización)]."""
+    fm = b.get("freq", 6); tasa = b["cupon"] / 100
+    fechas = [b["vto"]]
+    while fechas[-1] > liq:
+        fechas.append(add_months(fechas[-1], -fm))
+    fechas.sort()
+    prev, nxt = fechas[0], fechas[1:]
+    amort = {}
+    for f, p in b["amort"]:
+        amort[f] = amort.get(f, 0) + p
+    r = 100.0 - sum(p for f, p in b["amort"] if f <= liq)
+    inicio = max(prev, b.get("devenga", prev))
+    out = []
+    for k, f in enumerate(nxt):
+        ini = inicio if k == 0 else nxt[k - 1]
+        a = amort.get(f, 0.0)
+        out.append((f, r * tasa * d360(ini, f) / 360, a))
+        r -= a
+    return out

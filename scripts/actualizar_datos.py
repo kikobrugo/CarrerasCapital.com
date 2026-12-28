@@ -295,3 +295,226 @@ try:
     caucion()
 except Exception as e:
     print("caucion: sin datos nuevos de BYMA:", e)
+
+
+# ============ Extras: cada bloque por separado, si uno falla los demás siguen ============
+def bloque(nombre, fn):
+    try:
+        fn()
+    except Exception as e:  # noqa: BLE001
+        print(f"{nombre}: sin datos nuevos ({e})")
+
+
+def dias_habiles_antes(d, n):
+    while n > 0:
+        d -= timedelta(days=1)
+        if d.weekday() < 5:
+            n -= 1
+    return d
+
+
+CCL_HIST = {r["fecha"]: r["ccl"] for r in hist.values() if r.get("ccl")}
+
+
+def ccl_en(fecha):
+    """CCL del día o del último día anterior con dato."""
+    for k in range(10):
+        f = (date.fromisoformat(fecha) - timedelta(days=k)).isoformat()
+        if f in CCL_HIST:
+            return CCL_HIST[f]
+    return None
+
+
+# --- Merval (índice MSCI MERVAL de BYMA) en pesos y en dólares CCL, con historia que se va guardando ---
+def merval():
+    req = urllib.request.Request(
+        "https://open.bymadata.com.ar/vanoms-be-core/rest/api/bymadata/free/index-price",
+        data=b'{"Content-Type":"application/json"}',
+        headers={"Content-Type": "application/json", "User-Agent": "tablero-mercado/1.0"})
+    with urllib.request.urlopen(req, timeout=40) as r:
+        idx = {x["symbol"]: x for x in json.load(r)["data"]}
+    m = idx["MMSCI"]
+    valor = m.get("price") or m.get("trade")
+    ccl = next(float(d["venta"]) for d in dolares if d["casa"] == "contadoconliqui")
+    save("merval", [{"valor": valor, "var_pct": round(m["variation"] * 100, 2), "ccl": ccl,
+                     "usd": round(valor / ccl, 2), "fecha": m["date"]}],
+         "https://open.bymadata.com.ar (índice MSCI MERVAL)")
+    ruta = f"{OUT}/merval_hist.json"
+    try:
+        filas = {r["fecha"]: r for r in json.load(open(ruta, encoding="utf-8"))["rows"]}
+    except (OSError, ValueError, KeyError):
+        filas = {}
+    filas[m["date"]] = {"fecha": m["date"], "ars": valor, "usd": round(valor / ccl, 2)}
+    save("merval_hist", [filas[k] for k in sorted(filas)], "Guardado por este tablero desde dic-2026 (BYMA)")
+
+
+# --- Panel líder en dólares CCL, último año: índice propio, promedio simple, base 100 ---
+def panel_usd():
+    series = {}
+    for t in LIDER:
+        try:
+            series[t] = {r["date"]: r["c"] for r in get(f"https://data912.com/historical/stocks/{t}") if r["date"] >= desde}
+        except Exception:  # noqa: BLE001
+            continue
+    fechas = sorted(set.intersection(*[set(s) for s in series.values()]))
+    base = {t: s[fechas[0]] / ccl_en(fechas[0]) for t, s in series.items()}
+    rows = []
+    for f in fechas:
+        c = ccl_en(f)
+        if not c:
+            continue
+        rows.append({"fecha": f, "indice": round(sum(s[f] / c / base[t] for t, s in series.items()) / len(series) * 100, 2)})
+    save("panel_usd", rows, "data912.com/historical/stocks + CCL de argentinadatos (índice propio)")
+
+
+# --- Inflación mensual (INDEC) y tasas en pesos pasadas a mensual ---
+def inflacion_tasas():
+    inf = get("https://api.argentinadatos.com/v1/finanzas/indices/inflacion")[-13:]
+    save("inflacion", [{"mes": r["fecha"][:7], "pct": r["valor"]} for r in inf],
+         "https://api.argentinadatos.com/v1/finanzas/indices/inflacion (INDEC)")
+    pf = get("https://api.argentinadatos.com/v1/finanzas/tasas/plazoFijo")
+    grandes = ["NACION", "GALICIA", "BBVA", "SANTANDER", "PROVINCIA DE BUENO", "MACRO"]
+    tnas = [x["tnaClientes"] for x in pf if x.get("tnaClientes") and any(g in x["entidad"].upper() for g in grandes)]
+    tasas = []
+    if tnas:
+        tna = sum(tnas) / len(tnas) * 100
+        tasas.append({"id": "pf", "nombre": "Plazo fijo 30 días (bancos grandes)", "tna_pct": round(tna, 2),
+                      "tem_pct": round(tna * 30 / 365, 2)})
+    try:
+        cau = {r["id"]: r for r in json.load(open(f"{OUT}/caucion.json", encoding="utf-8"))["rows"]}
+        if "ARS-30" in cau:
+            tna = cau["ARS-30"]["tna_pct"]
+            tasas.append({"id": "cau", "nombre": "Caución 30 días", "tna_pct": tna, "tem_pct": round(tna * 30 / 365, 2)})
+    except (OSError, ValueError, KeyError):
+        pass
+    lecaps = [r for r in pesos if r.get("tem_pct") is not None]
+    if lecaps:
+        cortas = sorted(lecaps, key=lambda r: r["dias"])
+        for r, nom in [(cortas[0], "Lecap más corta"), (cortas[-1], "Lecap/Boncap más larga")]:
+            tasas.append({"id": r["ticker"], "nombre": f"{nom} ({r['ticker']})", "tna_pct": r["tna_pct"], "tem_pct": r["tem_pct"]})
+    ult = inf[-1]["valor"]
+    for t in tasas:
+        t["real_pct"] = round(((1 + t["tem_pct"] / 100) / (1 + ult / 100) - 1) * 100, 2)
+    save("tasas", tasas, "argentinadatos (plazo fijo), BYMA (caución), data912 (Lecaps)")
+
+
+# --- Boncer: TIR real (por encima del CER) ---
+BONCER = {  # emisión, vencimiento, cupón %, amortizaciones [(fecha, % del original)], día de pago de cupón
+    "TZXM7": (date(2024, 5, 17), date(2027, 3, 31), 0, None),
+    "TZXY7": (date(2025, 12, 15), date(2027, 5, 31), 0, None),
+    "TZX27": (date(2024, 2, 1), date(2027, 6, 30), 0, None),
+    "TZXS7": (date(2026, 3, 31), date(2027, 9, 30), 0, None),
+    "TZXO7": (date(2026, 6, 29), date(2027, 10, 29), 0, None),
+    "TZXD7": (date(2024, 3, 15), date(2027, 12, 15), 0, None),
+    "TZX28": (date(2024, 2, 1), date(2028, 6, 30), 0, None),
+    "TX28": (date(2020, 9, 4), date(2028, 11, 9), 2.25, [(date(2024 + i // 2, 5 if i % 2 == 0 else 11, 9), 10) for i in range(10)]),
+    "TX31": (date(2022, 5, 31), date(2031, 11, 30), 2.5, [(date(2027 + i // 2, 5 if i % 2 == 0 else 11, 30), 10) for i in range(10)]),
+}
+
+
+def boncer():
+    cer = {r["fecha"]: r["valor"] for r in get("https://api.argentinadatos.com/v1/finanzas/indices/cer")}
+
+    def cer_en(d):
+        for k in range(10):
+            v = cer.get((d - timedelta(days=k)).isoformat())
+            if v:
+                return v
+        raise KeyError(d)
+    hoy = cer_en(dias_habiles_antes(liq_p, 10))
+    for r in pesos:
+        if r["ticker"] not in BONCER:
+            continue
+        emi, vto, cup, amort = BONCER[r["ticker"]]
+        coef = hoy / cer_en(dias_habiles_antes(emi, 10))
+        if not amort:
+            flujos = [(vto, 100.0)]
+        else:
+            # Flujos reales cada 100 nominales originales (sin inflación futura): cupón semestral + cuota.
+            resid = 100.0 - sum(p for f, p in amort if f <= liq_p)
+            fechas = sorted({f for f, _ in amort} | {vto})
+            prox = [f for f in fechas if f > liq_p]
+            flujos = []
+            for f in prox:
+                a = dict(amort).get(f, 0.0)
+                flujos.append((f, resid * cup / 100 / 2 + a))
+                resid -= a
+        flujos = [(f, x * coef) for f, x in flujos]
+        lo, hi = -0.5, 3.0
+        for _ in range(100):
+            y = (lo + hi) / 2
+            pv = sum(x / (1 + y) ** ((f - liq_p).days / 365) for f, x in flujos)
+            lo, hi = (y, hi) if pv > r["precio"] else (lo, y)
+        r["vence"] = vto.isoformat()
+        r["tir_real_pct"] = round(y * 100, 2)
+        r["dias"] = (vto - liq_p).days
+    save("bonos_pesos", pesos, "https://data912.com/live/arg_notes, https://data912.com/live/arg_bonds, CER de argentinadatos")
+
+
+# --- Calendario de pagos: próximos 6 meses, cada 100 nominales originales (USD) ---
+def calendario():
+    hasta = liq + timedelta(days=183)
+    rows = []
+    for tk, (nombre, ley) in BONOS.items():
+        t = TERMINOS[tk[2:4]]
+        amort = dict(zip(t["amort"], t["cuotas"]))
+        resid = 100.0
+        for d in sorted(d for d in semestres(2021, 1, 52) if d <= t["amort"][-1]):
+            tasa = next(x for h, x in t["cupon"] if d <= h)
+            a = amort.get(d, 0.0)
+            if liq < d <= hasta:
+                cup = resid * tasa / 100 / 2
+                rows.append({"fecha": d.isoformat(), "ticker": tk, "bono": nombre, "tipo": "Soberano",
+                             "cupon": round(cup, 4), "amort": round(a, 4), "total": round(cup + a, 4)})
+            resid -= a
+    for o in obligaciones.CORP:
+        for f, cup, a in obligaciones.flujos(o, liq):
+            if f <= hasta:
+                rows.append({"fecha": f.isoformat(), "ticker": o["t"] + "C", "bono": o["nombre"],
+                             "tipo": "Provincia" if o["tipo"] == "prov" else "Empresa",
+                             "cupon": round(cup, 4), "amort": round(a, 4), "total": round(cup + a, 4)})
+    rows.sort(key=lambda r: (r["fecha"], r["ticker"]))
+    save("calendario", rows, "Condiciones de emisión (canje 2020 y fichas técnicas de BYMA)")
+
+
+# --- Historia de cada bono soberano (último año): precio limpio y TIR semestral ---
+def bonos_hist():
+    out = {}
+    for tk in BONOS:
+        filas = []
+        datos = get(f"https://data912.com/historical/bonds/{tk}")
+        if not isinstance(datos, list):
+            # Sin historia en cable: precio en pesos dividido por el CCL de cada día.
+            datos = get(f"https://data912.com/historical/bonds/{tk[:-1]}")
+            if not isinstance(datos, list):
+                continue
+            datos = [dict(r, c=r["c"] / ccl_en(r["date"])) for r in datos
+                     if r.get("c") and r["date"] >= desde and ccl_en(r["date"])]
+        for r in datos:
+            if r["date"] < desde or not r.get("c"):
+                continue
+            d = date.fromisoformat(r["date"]) + timedelta(days=1)
+            while d.weekday() >= 5:
+                d += timedelta(days=1)
+            a = analizar(tk[2:4], r["c"], d)
+            if a:
+                filas.append([r["date"], a["precio_limpio"], a["tir_sa_pct"]])
+        out[tk] = filas
+    with open(f"{OUT}/bonos_hist.json", "w", encoding="utf-8") as f:
+        json.dump({"rows": [{"ticker": k, "serie": v} for k, v in out.items()], "fuente": "data912.com/historical/bonds",
+                   "descargado": NOW}, f, ensure_ascii=False, separators=(",", ":"))
+    print("bonos_hist", len(out))
+
+
+bloque("merval", merval)
+bloque("inflacion/tasas", inflacion_tasas)
+bloque("boncer", boncer)
+bloque("calendario", calendario)
+# Las series largas cambian una vez por día: se recalculan solo si el archivo tiene más de 6 horas.
+for nombre, fn in [("panel_usd", panel_usd), ("bonos_hist", bonos_hist)]:
+    try:
+        viejo = datetime.now(timezone.utc).timestamp() - __import__("os").path.getmtime(f"{OUT}/{nombre}.json") > 6 * 3600
+    except OSError:
+        viejo = True
+    if viejo or "--todo" in sys.argv:
+        bloque(nombre, fn)

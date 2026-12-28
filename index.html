@@ -29,7 +29,7 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
 </style>
 <script>
 (function () {
-  const IDS = ['dolar_hoy', 'dolar_hist', 'riesgo_pais', 'caucion', 'acciones', 'bonos', 'bonos_corp', 'bonos_pesos', 'wall_street', 'cedears_etf', 'cedears_acc', 'cripto'];
+  const IDS = ['dolar_hoy', 'dolar_hist', 'riesgo_pais', 'caucion', 'acciones', 'bonos', 'bonos_corp', 'bonos_pesos', 'wall_street', 'cedears_etf', 'cedears_acc', 'cripto', 'merval', 'panel_usd', 'inflacion', 'tasas', 'calendario', 'bonos_hist'];
   const DATA = {}, META = {}, STATUS = {}, CALCS = {}, DRAWS = [];
   IDS.forEach((id) => (STATUS[id] = 'loading'));
   window.dash = {
@@ -145,6 +145,16 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
 .barra .marca { color: #000; background: var(--amber); font-weight: 700; padding: 1px 8px; }
 .barra .vivo::before { content: "●"; color: var(--color-ok); margin-right: 5px; animation: titilar 2s steps(2) infinite; }
 @keyframes titilar { 50% { opacity: .25; } }
+.mk .fav { background: none; border: 0; padding: 0 6px 0 0; cursor: pointer; color: var(--color-fg-muted); font: inherit; line-height: 1; }
+.mk .fav[aria-pressed="true"] { color: var(--amber); }
+.mk .fav:hover { color: var(--amber); }
+.mk .kpi { display: flex; gap: 24px; flex-wrap: wrap; align-items: baseline; margin: 4px 0 8px; font-variant-numeric: tabular-nums; }
+.mk .kpi .big { font-size: 26px; font-weight: 700; color: #fff; }
+.mk .kpi .note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.mk select { font: inherit; font-size: var(--cds-font-size-caption); background: var(--color-panel); color: var(--color-fg); border: 1px solid var(--amber-dim); padding: 4px 8px; }
+.mk tbody tr.sel td { background: #1a2230; }
+.mk tbody tr.clic { cursor: pointer; }
+.mk .vacio { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
 .mk details p { margin: var(--cds-gap-xs) 0; max-width: 80ch; }
 </style>
 
@@ -169,6 +179,17 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
     <div class="card tile" id="tile-caucion" data-embeddable><div class="lbl">Caución en pesos, 1 día (TNA)</div><div class="big" data-draw="val" data-source="caucion" data-field="tna_pct" data-where="id=ARS-1" data-fmt="pct">—</div><div class="note">7 días <span data-draw="val" data-source="caucion" data-field="tna_pct" data-where="id=ARS-7" data-fmt="pct">—</span> · 30 días <span data-draw="val" data-source="caucion" data-field="tna_pct" data-where="id=ARS-30" data-fmt="pct">—</span><br>En dólares, 1 día <span data-draw="val" data-source="caucion" data-field="tna_pct" data-where="id=USD-1" data-fmt="pct">—</span></div></div>
   </div>
 
+  <section class="card" id="mi-lista" data-embeddable>
+    <h2>Mi lista</h2>
+    <p class="sub">Tocá la ☆ al lado de cualquier ticker de las tablas para tenerlo acá arriba. Se guarda en este navegador.</p>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Ticker</th><th>Mercado</th><th class="n">Precio</th><th class="n">Var. día</th><th class="n">TIR</th></tr></thead>
+        <tbody data-draw="miLista"></tbody>
+      </table>
+    </div>
+  </section>
+
   <div class="grid2">
     <section class="card" id="dolar-historia" data-embeddable>
       <h2>Dólar en el último año</h2>
@@ -181,6 +202,26 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
       <p class="sub">Puntos básicos (EMBI de JP Morgan para Argentina), cierre diario.</p>
       <div class="legend"><span><i data-swatch="0"></i>Riesgo país</span></div>
       <div class="chart" data-draw="rpChart" data-source="riesgo_pais"></div>
+    </section>
+  </div>
+
+  <div class="grid2">
+    <section class="card" id="brecha-historia" data-embeddable>
+      <h2>Brecha cambiaria en el último año</h2>
+      <p class="sub">Cuánto más caro está el CCL que el oficial y que el MEP, en porcentaje, por día.</p>
+      <div class="legend"><span><i data-swatch="2"></i>CCL contra oficial</span><span><i data-swatch="1"></i>CCL contra MEP</span></div>
+      <div class="chart" data-draw="brechaChart" data-source="dolar_hist"></div>
+    </section>
+    <section class="card" id="merval" data-embeddable>
+      <h2>Merval en dólares</h2>
+      <div class="kpi">
+        <div><div class="note">MSCI MERVAL en dólares CCL</div><div class="big" data-draw="val" data-source="merval" data-field="usd" data-row="0" data-fmt="usdn">—</div></div>
+        <div><div class="note">En pesos</div><div data-draw="val" data-source="merval" data-field="valor" data-row="0" data-fmt="int">—</div></div>
+        <div><div class="note">Var. día (pesos)</div><div data-draw="val" data-source="merval" data-field="var_pct" data-row="0" data-fmt="chg">—</div></div>
+      </div>
+      <div class="legend"><span><i data-swatch="1"></i>Panel líder en dólares CCL, base 100 hace un año</span></div>
+      <div class="chart" data-draw="panelChart" data-source="panel_usd"></div>
+      <p class="sub">BYMA no publica gratis la historia del índice: la curva es un promedio simple de las 22 acciones del panel líder pasadas a dólares, que sigue de cerca al Merval.</p>
     </section>
   </div>
 
@@ -219,6 +260,13 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
         </table>
       </div>
     </div>
+    <div id="bono-detalle" style="margin-top:16px">
+      <div class="kpi"><label class="note" for="bono-sel">HISTORIA DE UN BONO (tocá una fila de la tabla o elegí acá):</label> <select id="bono-sel"></select></div>
+      <div class="grid2">
+        <div><div class="legend"><span><i data-swatch="0"></i>Precio limpio (USD)</span></div><div class="chart" data-draw="histPrecio" data-source="bonos_hist"></div></div>
+        <div><div class="legend"><span><i data-swatch="1"></i>TIR semestral</span></div><div class="chart" data-draw="histTir" data-source="bonos_hist"></div></div>
+      </div>
+    </div>
     </div>
     <div id="pan-corp" hidden>
     <h2>Obligaciones negociables y provincias en dólares</h2>
@@ -242,11 +290,36 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
 
   <section class="card" id="bonos-pesos" data-embeddable>
     <h2>Bonos en pesos</h2>
-    <p class="sub">Lecaps y Boncaps (tasa fija) y Boncer (ajustan por inflación, CER). Precio en pesos cada 100 nominales, ordenados por vencimiento.</p>
+    <p class="sub">Lecaps y Boncaps (tasa fija) y Boncer (ajustan por inflación, CER). Precio en pesos cada 100 nominales, ordenados por vencimiento. En los Boncer, la TIR real es lo que rinden por encima de la inflación.</p>
     <div class="tw">
       <table data-source="bonos_pesos" data-row-key="ticker">
-        <thead><tr><th data-field="ticker">Ticker</th><th data-field="tipo">Tipo</th><th data-field="vence">Vence</th><th class="n" data-field="precio">Precio ($)</th><th class="n" data-field="var_pct">Var. día</th><th class="n" data-field="pago_final">Pago final</th><th class="n" data-field="tem_pct">TEM</th><th class="n" data-field="tna_pct">TNA</th><th class="n" data-field="tea_pct">TEA</th></tr></thead>
+        <thead><tr><th data-field="ticker">Ticker</th><th data-field="tipo">Tipo</th><th data-field="vence">Vence</th><th class="n" data-field="precio">Precio ($)</th><th class="n" data-field="var_pct">Var. día</th><th class="n" data-field="pago_final">Pago final</th><th class="n" data-field="tem_pct">TEM</th><th class="n" data-field="tna_pct">TNA</th><th class="n" data-field="tea_pct">TEA</th><th class="n" data-field="tir_real_pct">TIR real (CER)</th></tr></thead>
         <tbody data-draw="pesosTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="inflacion" data-embeddable>
+    <h2>Inflación y tasas</h2>
+    <p class="sub">Inflación mensual del INDEC y las tasas en pesos pasadas a mensual. La tasa real compara cada tasa mensual con la última inflación: si es positiva, le gana.</p>
+    <div class="grid2">
+      <div><div class="chart" data-draw="inflChart" data-source="inflacion"></div><p class="sub">Inflación mensual, últimos 13 meses.</p></div>
+      <div class="tw">
+        <table data-source="tasas" data-row-key="id">
+          <thead><tr><th>Tasa</th><th class="n">TNA</th><th class="n">Mensual</th><th class="n">Real mensual</th></tr></thead>
+          <tbody data-draw="tasasTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="calendario" data-embeddable>
+    <h2>Calendario de pagos</h2>
+    <p class="sub">Próximos cupones y amortizaciones de bonos soberanos, empresas y provincias en dólares, en los próximos 6 meses. Montos en dólares cada 100 nominales originales.</p>
+    <div class="tw">
+      <table data-source="calendario">
+        <thead><tr><th>Fecha</th><th>Ticker</th><th>Bono</th><th>Tipo</th><th class="n">Cupón</th><th class="n">Amortización</th><th class="n">Total</th></tr></thead>
+        <tbody data-draw="calTable"></tbody>
       </table>
     </div>
   </section>
@@ -290,6 +363,9 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
     <p>MEP y CCL son dólares que se obtienen comprando un bono o acción en pesos y vendiéndolo en dólares: el MEP los deja en una cuenta local y el CCL en el exterior. La brecha compara el CCL con el oficial y con el MEP (canje entre los dos dólares financieros).</p>
     <p>El riesgo país es la diferencia, en puntos básicos, entre lo que rinden los bonos argentinos en dólares y los del Tesoro de EE.UU.</p>
     <p>La TIR de cada bono se calcula con su precio y los pagos de cupón y amortización que le quedan según las condiciones de emisión del canje 2020, con liquidación al día hábil siguiente. Se expresa como tasa anual con capitalización semestral, la convención del mercado internacional. El precio limpio es el de BYMA en dólares cable menos el interés corrido. La duration es el plazo promedio de esos pagos en años, y la paridad compara el precio con el valor técnico (capital que queda más interés corrido).</p>
+    <p>Historia de un bono: el precio limpio es cada 100 nominales originales, por eso baja de golpe en cada fecha de amortización (9 de enero y 9 de julio). Cuando no hay historia en dólar cable, se usa el precio en pesos dividido por el CCL de ese día.</p>
+    <p>Boncer: la TIR real se calcula con el CER de 10 días hábiles antes y el CER de la fecha de emisión de cada bono (fichas técnicas de BYMA). Es lo que rinde el bono por encima de la inflación.</p>
+    <p>Calendario de pagos y tasas: montos según las condiciones de emisión. La tasa mensual de un plazo fijo es la TNA × 30 / 365; la tasa real mensual la compara con la última inflación del INDEC.</p>
     <p>Corpo ARG: obligaciones negociables y bonos provinciales en dólares, los mismos que lista bondterminal.com en ARG CORPS. Las condiciones de cada bono (cupón, fechas de pago, amortizaciones) salen de las fichas técnicas de BYMA, y los precios de rescate anticipado de los prospectos. La TIR es a la peor fecha (YTW): si al emisor le conviene rescatar el bono antes, se toma esa fecha. La calificación es la de bondterminal.com al 17 de diciembre de 2026. YPF Luz 2032 y Ciudad de Buenos Aires 2033 no tienen cotización en dólar cable en nuestra fuente y por eso no aparecen.</p>
     <p>En Lecaps y Boncaps, la tasa sale de comparar el precio con el pago al vencimiento cada 100 nominales, con liquidación al día hábil siguiente: TNA = ganancia × 365 / días, TEA = tasa efectiva anual, y TEM = su equivalente mensual. Los Boncer todavía no tienen tasa calculada.</p>
     <p>Los datos se actualizan solos cada 15 minutos en días hábiles, de 9 a 18 h. Los precios de mercado pueden tener demora y el blue es una referencia informal. Fuentes: DolarApi, ArgentinaDatos, Data912, CoinGecko y BYMA. Nada de esto es una recomendación de inversión.</p>
@@ -307,6 +383,7 @@ body { padding: 24px clamp(12px, 4vw, 40px) 40px; max-width: 1280px; margin: 0 a
     usd0: (v) => 'US$' + f0(v),
     int: (v) => f0(v),
     pct: (v) => f2(v) + '%',
+    usdn: (v) => 'US$' + loc.format(',.2f')(v),
     pct1: (v) => loc.format(',.1f')(v) + '%',
     chg: (v) => (v > 0 ? '+' : '') + f2(v) + '%',
     dpts: (v) => (v > 0 ? '+' : '') + f0(v),
@@ -508,6 +585,53 @@ dash.calc('acc_resumen', {
 
   dash.draw('rpChart', (el) => lineChart(el, dash.data('riesgo_pais'), [{ key: 'puntos', label: 'Riesgo país' }], window.mkLoc.format(',.0f')));
 
+  dash.draw('brechaChart', (el) => {
+    const d = dash.data('dolar_hist');
+    const rows = d.status === 'ok' ? d.data.filter((r) => r.ccl && r.oficial).map((r) => ({ fecha: r.fecha,
+      of: (r.ccl / r.oficial - 1) * 100, mep: r.mep ? (r.ccl / r.mep - 1) * 100 : null })) : [];
+    lineChart(el, { status: d.status, data: rows }, [{ key: 'of', label: 'CCL contra oficial', c: 2 }, { key: 'mep', label: 'CCL contra MEP', c: 1 }],
+      (v) => window.mkLoc.format(',.1f')(v) + '%');
+  });
+
+  dash.draw('panelChart', (el) => lineChart(el, dash.data('panel_usd'), [{ key: 'indice', label: 'Panel líder en USD', c: 1 }], window.mkLoc.format(',.0f')));
+
+  let BONO_SEL = 'AL30C';
+  const histSerie = () => {
+    const d = dash.data('bonos_hist');
+    if (d.status !== 'ok') return d;
+    const sel = document.getElementById('bono-sel');
+    if (sel && !sel.options.length) {
+      d.data.forEach((b) => sel.add(new Option(b.ticker, b.ticker)));
+      sel.addEventListener('change', () => { BONO_SEL = sel.value; dash.render(); });
+    }
+    if (sel) sel.value = BONO_SEL;
+    const b = d.data.find((x) => x.ticker === BONO_SEL) || d.data[0];
+    return { status: 'ok', data: b ? b.serie.map(([fecha, precio, tir]) => ({ fecha, precio, tir })) : [] };
+  };
+  dash.draw('histPrecio', (el) => lineChart(el, histSerie(), [{ key: 'precio', label: 'Precio limpio', c: 0 }], (v) => 'US$' + window.mkLoc.format(',.2f')(v)));
+  dash.draw('histTir', (el) => lineChart(el, histSerie(), [{ key: 'tir', label: 'TIR', c: 1 }], (v) => window.mkLoc.format(',.1f')(v) + '%'));
+
+  dash.draw('inflChart', (el) => {
+    const d = dash.data('inflacion');
+    if (d.status !== 'ok') return failMsg(el, d);
+    const rows = d.data;
+    const W = el.clientWidth || 400, H = 240, m = { t: 18, r: 8, b: 24, l: 36 };
+    el.replaceChildren();
+    const svg = d3.select(el).append('svg').attr('height', H).attr('role', 'img').attr('aria-label', 'Inflación mensual de los últimos 13 meses');
+    const x = d3.scaleBand().domain(rows.map((r) => r.mes)).range([m.l, W - m.r]).padding(0.2);
+    const y = d3.scaleLinear().domain([0, d3.max(rows, (r) => +r.pct) * 1.15 || 1]).nice().range([H - m.b, m.t]);
+    const pf = (v) => window.mkLoc.format(',.1f')(v) + '%';
+    svg.append('g').attr('class', 'grid').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickSize(-(W - m.l - m.r)).tickFormat(''));
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickFormat(pf));
+    const mesTxt = (k) => new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, 1)).toLocaleDateString('es-AR', { timeZone: 'UTC', month: 'short' });
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`)
+      .call(d3.axisBottom(x).tickFormat(mesTxt).tickValues(x.domain().filter((_, i) => W > 520 || i % 2 === 0)));
+    svg.selectAll('rect.b').data(rows).join('rect').attr('class', 'b').attr('x', (r) => x(r.mes)).attr('width', x.bandwidth())
+      .attr('y', (r) => y(+r.pct)).attr('height', (r) => y(0) - y(+r.pct)).style('fill', 'var(--amber)').style('opacity', (r, i) => (i === rows.length - 1 ? 1 : 0.6));
+    svg.selectAll('text.v').data(rows).join('text').attr('class', 'v').attr('x', (r) => x(r.mes) + x.bandwidth() / 2).attr('y', (r) => y(+r.pct) - 4)
+      .attr('text-anchor', 'middle').style('fill', 'var(--cds-text-secondary)').style('font-size', '10px').text((r) => window.mkLoc.format(',.1f')(+r.pct));
+  });
+
   dash.draw('accBars', (el) => {
     const d = dash.data('acciones');
     if (d.status !== 'ok') return failMsg(el, d);
@@ -589,6 +713,49 @@ dash.calc('acc_resumen', {
   curva('tirChart', 'bonos', 'tir_sa_pct', (r) => (r.legislacion === 'Ley NY' ? 1 : 0), [0, 1], 'TIR de cada bono según su duration, Bonares y Globales');
   curva('corpChart', 'bonos_corp', 'ytw_pct', (r) => (r.tipo === 'prov' ? 1 : 0), [0, 2], 'TIR de cada obligación negociable y bono provincial según su duration', false);
 
+  // --- Mi lista: favoritos guardados en el navegador ---
+  const FAV_LABEL = { acciones: 'Acciones', bonos: 'Soberanos USD', bonos_corp: 'ON y provincias', bonos_pesos: 'Bonos en pesos',
+    wall_street: 'Wall Street', cedears_etf: 'ETF (CEDEAR)', cripto: 'Cripto' };
+  const favLeer = () => { try { return JSON.parse(localStorage.getItem('milista') || '[]'); } catch (e) { return []; } };
+  const favGuardar = (l) => { try { localStorage.setItem('milista', JSON.stringify(l)); } catch (e) { /* sin almacenamiento */ } };
+  function favBtn(id, tk) {
+    const key = id + ':' + tk, on = favLeer().includes(key);
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'fav'; b.textContent = on ? '★' : '☆';
+    b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', (on ? 'Quitar ' : 'Agregar ') + tk + ' de Mi lista');
+    b.addEventListener('click', () => {
+      const l = favLeer(), i = l.indexOf(key);
+      if (i >= 0) l.splice(i, 1); else l.push(key);
+      favGuardar(l); dash.render();
+    });
+    return b;
+  }
+  dash.draw('miLista', (tb) => {
+    tb.replaceChildren();
+    const l = favLeer();
+    if (!l.length) {
+      const tr = tb.insertRow(), td = tr.insertCell(); td.colSpan = 5; td.className = 'vacio';
+      td.textContent = 'Todavía no agregaste nada. Tocá la ☆ al lado de un ticker en cualquier tabla.';
+      return;
+    }
+    for (const key of l) {
+      const [id, tk] = key.split(':');
+      const d = dash.data(id);
+      const r = d.status === 'ok' ? d.data.find((x) => x.ticker === tk) : null;
+      const tr = tb.insertRow();
+      const c0 = tr.insertCell(); c0.className = 't'; c0.textContent = tk; c0.prepend(favBtn(id, tk));
+      const c1 = tr.insertCell(); c1.className = 'm'; c1.textContent = FAV_LABEL[id] || id;
+      const precio = r ? (r.precio_limpio ?? r.usd ?? r.precio) : null;
+      const vr = r ? (r.var_pct ?? r.var_24h_pct) : null;
+      const tir = r ? (r.tir_sa_pct ?? r.ytw_pct ?? r.tir_real_pct ?? r.tea_pct) : null;
+      [[precio, 'n'], [vr, 'chg'], [tir, 'pct']].forEach(([v, f]) => {
+        const td = tr.insertCell(); td.className = 'n';
+        td.textContent = v == null || isNaN(+v) ? '—' : window.mkFmt[f](+v);
+        if (f === 'chg' && +v) td.classList.add(+v > 0 ? 'up' : 'down');
+      });
+    }
+  });
+
   function table(name, id, cols, opts = {}) {
     dash.draw(name, (tb) => {
       const d = dash.data(id);
@@ -606,9 +773,19 @@ dash.calc('acc_resumen', {
       }
       for (const r of rows) {
         const tr = tb.insertRow();
+        if (opts.onRow) {
+          tr.classList.add('clic');
+          if (opts.selected && opts.selected(r)) tr.classList.add('sel');
+          tr.addEventListener('click', (ev) => { if (!ev.target.closest('.fav')) opts.onRow(r); });
+        }
         for (const c of cols) {
           const td = tr.insertCell();
           const raw = r[c.f];
+          if (c.f === 'ticker' && FAV_LABEL[id] && raw) {
+            td.textContent = raw; td.className = 't';
+            td.prepend(favBtn(id, raw));
+            continue;
+          }
           if (c.fmt) {
             const v = window.mkNum(raw);
             td.textContent = isNaN(v) ? '—' : window.mkFmt[c.fmt](v);
@@ -628,11 +805,14 @@ dash.calc('acc_resumen', {
     });
   }
   table('accTable', 'acciones', [{ f: 'ticker' }, { f: 'empresa' }, { f: 'precio', fmt: 'ars' }, { f: 'var_pct', fmt: 'chg' }]);
-  table('bonosTable', 'bonos', [{ f: 'ticker' }, { f: 'bono' }, { f: 'precio_limpio', fmt: 'n' }, { f: 'var_pct', fmt: 'chg' }, { f: 'tir_sa_pct', fmt: 'pct' }, { f: 'duration', fmt: 'n' }, { f: 'paridad_pct', fmt: 'pct1' }]);
+  table('bonosTable', 'bonos', [{ f: 'ticker' }, { f: 'bono' }, { f: 'precio_limpio', fmt: 'n' }, { f: 'var_pct', fmt: 'chg' }, { f: 'tir_sa_pct', fmt: 'pct' }, { f: 'duration', fmt: 'n' }, { f: 'paridad_pct', fmt: 'pct1' }],
+    { onRow: (r) => { BONO_SEL = r.ticker; dash.render(); }, selected: (r) => r.ticker === BONO_SEL });
   const corpCols = [{ f: 'ticker' }, { f: 'bono' }, { f: 'calif' }, { f: 'precio_limpio', fmt: 'n' }, { f: 'var_pct', fmt: 'chg' }, { f: 'ytw_pct', fmt: 'pct' }, { f: 'duration', fmt: 'n' }];
   table('corpEmpTable', 'bonos_corp', corpCols, { filter: (r) => r.tipo !== 'prov', titulo: 'Empresas' });
   table('corpProvTable', 'bonos_corp', corpCols, { filter: (r) => r.tipo === 'prov', titulo: 'Provincias' });
-  table('pesosTable', 'bonos_pesos', [{ f: 'ticker' }, { f: 'tipo' }, { f: 'vence', date: true }, { f: 'precio', fmt: 'n' }, { f: 'var_pct', fmt: 'chg' }, { f: 'pago_final', fmt: 'n' }, { f: 'tem_pct', fmt: 'pct' }, { f: 'tna_pct', fmt: 'pct' }, { f: 'tea_pct', fmt: 'pct' }]);
+  table('tasasTable', 'tasas', [{ f: 'nombre' }, { f: 'tna_pct', fmt: 'pct' }, { f: 'tem_pct', fmt: 'pct' }, { f: 'real_pct', fmt: 'chg' }]);
+  table('calTable', 'calendario', [{ f: 'fecha', date: true }, { f: 'ticker' }, { f: 'bono' }, { f: 'tipo' }, { f: 'cupon', fmt: 'n' }, { f: 'amort', fmt: 'n' }, { f: 'total', fmt: 'n' }]);
+  table('pesosTable', 'bonos_pesos', [{ f: 'ticker' }, { f: 'tipo' }, { f: 'vence', date: true }, { f: 'precio', fmt: 'n' }, { f: 'var_pct', fmt: 'chg' }, { f: 'pago_final', fmt: 'n' }, { f: 'tem_pct', fmt: 'pct' }, { f: 'tna_pct', fmt: 'pct' }, { f: 'tea_pct', fmt: 'pct' }, { f: 'tir_real_pct', fmt: 'pct' }]);
   table('wallTable', 'wall_street', [{ f: 'ticker' }, { f: 'grupo' }, { f: 'precio', fmt: 'n' }, { f: 'var_pct', fmt: 'chg' }]);
   table('etfTable', 'cedears_etf', [{ f: 'ticker' }, { f: 'descripcion' }, { f: 'precio', fmt: 'ars' }, { f: 'var_pct', fmt: 'chg' }]);
   table('criptoTable', 'cripto', [{ f: 'ticker' }, { f: 'nombre' }, { f: 'usd', fmt: 'n' }, { f: 'ars', fmt: 'n' }, { f: 'var_24h_pct', fmt: 'chg' }]);
