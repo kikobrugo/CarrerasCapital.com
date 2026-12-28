@@ -33,13 +33,15 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           inicio=$(date +%s)
           while true; do
+            # Partir siempre de la última versión del repositorio (toma también cambios en la página o el script).
+            git fetch -q origin main && git reset -q --hard origin/main
             python3 scripts/actualizar_datos.py data || echo "Falló una descarga, sigo con la próxima"
             git add data
             if git diff --cached --quiet; then
               echo "Sin cambios"
             else
               git commit -q -m "Datos al $(TZ=America/Argentina/Buenos_Aires date '+%d/%m %H:%M')"
-              for i in 1 2 3; do git pull -q --rebase origin main && git push -q && break; sleep 5; done
+              git push -q origin HEAD:main || echo "No se pudo subir, se reintenta en la próxima vuelta"
             fi
             # Seguir solo en días hábiles hasta las 21:10 UTC (18:10 h en Buenos Aires), como mucho 5 h 45 min por corrida.
             hora=$(date -u +%H%M); dia=$(date -u +%u)
