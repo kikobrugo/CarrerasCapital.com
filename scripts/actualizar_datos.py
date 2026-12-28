@@ -513,8 +513,9 @@ bloque("calendario", calendario)
 # Las series largas cambian una vez por día: se recalculan solo si el archivo tiene más de 6 horas.
 for nombre, fn in [("panel_usd", panel_usd), ("bonos_hist", bonos_hist)]:
     try:
-        viejo = datetime.now(timezone.utc).timestamp() - __import__("os").path.getmtime(f"{OUT}/{nombre}.json") > 6 * 3600
-    except OSError:
+        bajado = json.load(open(f"{OUT}/{nombre}.json", encoding="utf-8"))["descargado"]
+        viejo = datetime.now(timezone.utc) - datetime.fromisoformat(bajado.replace("Z", "+00:00")) > timedelta(hours=6)
+    except (OSError, ValueError, KeyError):
         viejo = True
     if viejo or "--todo" in sys.argv:
         bloque(nombre, fn)
